@@ -1,0 +1,508 @@
+﻿PASS: Windows x64 test process
+PASS: EXE targets AMD64
+PASS: Version 0.3.10.0
+PASS: GUI entry point uses STA
+PASS: Process access is query plus VM_READ
+PASS: No VM_WRITE or VM_OPERATION rights
+PASS: Target build 14202
+PASS: ReadProcessMemory roundtrip reads only the test process
+PASS: Invalid address rejected before native read
+PASS: Compact 580 by 436 interface
+PASS: Dark theme
+PASS: Borderless fixed window
+PASS: Extractor detects weapon and sensitivity automatically without manual inputs
+PASS: Main F8 action extracts without starting a recorder
+PASS: Main offers an exclusive AMC or XML Razer output choice
+PASS: Choosing XML switches the extractor output to Razer XML
+PASS: Choosing AMC restores the AMC extraction action
+PASS: Startup diagnostic button fits the compact window
+PASS: Preview contains rendered red controls instead of a blank window
+PASS: UI preview generated
+PASS: Reused tab buffer has no earlier label, icon or underline / Recorder
+PASS: Leaving a tab restores its entire idle surface / Recorder
+PASS: Partial repaint restores the invalid region / Recorder
+PASS: Partial repaint respects the clip boundary
+PASS: Full repaint clears stale pixels including rounded corners / Minimize
+PASS: Full repaint clears stale pixels including rounded corners / Close
+PASS: Full repaint clears stale pixels including rounded corners / Extractor
+PASS: Full repaint clears stale pixels including rounded corners / Recorder
+PASS: Full repaint clears stale pixels including rounded corners / Converter
+PASS: Full repaint clears stale pixels including rounded corners / Report
+PASS: Full repaint clears stale pixels including rounded corners / AMC
+PASS: Full repaint clears stale pixels including rounded corners / XML
+PASS: Full repaint clears stale pixels including rounded corners / Choose folder
+PASS: Full repaint clears stale pixels including rounded corners / Open folder
+PASS: Full repaint clears stale pixels including rounded corners / Action
+PASS: Full repaint clears stale pixels including rounded corners / TestAMC
+PASS: Full repaint clears stale pixels including rounded corners / Generate
+PASS: Full repaint clears stale pixels including rounded corners / UseOriginal
+PASS: Full repaint clears stale pixels including rounded corners / Load
+PASS: All 15 menu buttons exercised across the three pages
+PASS: Status hint stays available on the footer
+PASS: Status hint cleared on the title bar
+PASS: Folder field shows the complete path
+PASS: No stale form hint on mouse leave
+PASS: Shot reset does not subtract earlier shots
+PASS: Skipped shot updates detected
+PASS: Sample count retained
+PASS: Measured gaps reflect observed sample times
+PASS: Capture duration uses observed timeline
+PASS: Read latency reported
+PASS: CSV and JSON export succeeds
+PASS: CSV contains direct internal-state fields and all six samples
+PASS: CSV row 1 has all fields
+PASS: CSV row 2 has all fields
+PASS: CSV row 3 has all fields
+PASS: CSV row 4 has all fields
+PASS: CSV row 5 has all fields
+PASS: CSV row 6 has all fields
+PASS: CSV baseline and decimal format are culture independent
+PASS: Angle signs and decimals are preserved
+PASS: JSON records observed build
+PASS: Recorder identifies the app, schema and target build independently of the observed build
+PASS: JSON records read-only behavior
+PASS: JSON records weapon identity from samples
+PASS: JSON records detected sensitivity
+PASS: JSON keeps AMC and recoil reconstruction unverified
+PASS: JSON distinguishes direct deterministic state from unread server trajectory and spread
+PASS: Repeated export creates a new recording
+PASS: 68 automatic checks on Windows.
+CS2 was not run. Game capture and recoil correctness are unverified.
+PASS: Local patch version is independent of the Steam client ID
+PASS: Missing patch cannot supply a build
+PASS: Matching steam.inf cannot override invalid or unsupported engine build 0
+PASS: Matching steam.inf cannot override invalid or unsupported engine build -1
+PASS: Matching steam.inf cannot override invalid or unsupported engine build 14190
+PASS: Matching steam.inf cannot override invalid or unsupported engine build 14203
+PASS: Duplicate patch entries are rejected even when identical
+PASS: Conflicting or malformed patch refused 1.41.9.0
+PASS: Conflicting or malformed patch refused 1.42.0.3
+PASS: Conflicting or malformed patch refused 1.42.02
+PASS: Conflicting or malformed patch refused 0.0.0.0
+PASS: Conflicting or malformed patch refused x.42.0.2
+PASS: Conflicting or malformed patch refused 1.42.0.2-beta
+PASS: Legacy snapshot requires the exact V0.3.8 schema
+PASS: Layout target matches independently pinned dump build 14202
+PASS: Layout provenance matches the pinned 14202 dump commit
+PASS: Pinned 14202 schema/global: EntityPrevious
+PASS: Pinned 14202 schema/global: EntityNext
+PASS: Pinned 14202 schema/global: EntityFlags
+PASS: Pinned 14202 schema/global: WeaponServices
+PASS: Pinned 14202 schema/global: ActiveWeapon
+PASS: Pinned 14202 schema/global: EntityIdentity
+PASS: Pinned 14202 schema/global: DesignerName
+PASS: Pinned 14202 schema/global: AttributeManager
+PASS: Pinned 14202 schema/global: ItemView
+PASS: Pinned 14202 schema/global: ItemDefinitionIndex
+PASS: Pinned 14202 schema/global: Scoped
+PASS: Pinned 14202 schema/global: CameraServices
+PASS: Pinned 14202 schema/global: InputViewAngle
+PASS: Pinned 14202 schema/global: CameraViewPunchAngle
+PASS: Pinned 14202 schema/global: CameraViewPunchTick
+PASS: Pinned 14202 schema/global: CameraViewPunchTickRatio
+PASS: Pinned 14202 schema/global: PawnMouseSensitivity
+PASS: Pinned 14202 schema/global: FovSensitivityAdjust
+PASS: Pinned 14202 schema/global: WeaponClip
+PASS: Pinned 14202 schema/global: WeaponRecoilIndex
+PASS: Pinned 14202 schema/global: WeaponRecoilIndexFloat
+PASS: Pinned 14202 schema/global: WeaponLastShotTime
+PASS: Pinned 14202 schema/global: WeaponMode
+PASS: Pinned 14202 schema/global: WeaponBurst
+PASS: Pinned 14202 schema/global: WeaponReloading
+PASS: Pinned 14202 schema/global: WeaponSilencerOn
+PASS: Pinned 14202 schema/global: VDataMaxClip
+PASS: Pinned 14202 schema/global: VDataName
+PASS: Pinned 14202 schema/global: VDataFullAuto
+PASS: Pinned 14202 schema/global: VDataBullets
+PASS: Pinned 14202 schema/global: VDataCycle
+PASS: Pinned 14202 schema/global: VDataRecoilAngle
+PASS: Pinned 14202 schema/global: VDataRecoilAngleVariance
+PASS: Pinned 14202 schema/global: VDataRecoilMagnitude
+PASS: Pinned 14202 schema/global: VDataRecoilMagnitudeVariance
+PASS: Pinned 14202 schema/global: VDataRecoilSeed
+PASS: Pinned 14202 schema/global: Health
+PASS: Pinned 14202 schema/global: LifeState
+PASS: Pinned 14202 schema/global: ShotsFired
+PASS: Pinned 14202 schema/global: LastFiredTime
+PASS: Pinned 14202 schema/global: WeaponHash
+PASS: Pinned 14202 schema/global: AimPunchServices
+PASS: Pinned 14202 schema/global: EyeAngles
+PASS: Pinned 14202 schema/global: TickBase
+PASS: Pinned 14202 schema/global: IsLocalController
+PASS: Pinned 14202 schema/global: IsValveServer
+PASS: Pinned 14202 schema/global: PredictableTick
+PASS: Pinned 14202 schema/global: PredictableTickFraction
+PASS: Pinned 14202 schema/global: PredictableAngle
+PASS: Pinned 14202 schema/global: PredictableVelocity
+PASS: Pinned 14202 schema/global: UnpredictableTick
+PASS: Pinned 14202 schema/global: UnpredictableAngle
+PASS: Pinned 14202 schema/global: Sensitivity
+PASS: Pinned 14202 schema/global: SensitivityValue
+PASS: Pinned 14202 schema/global: LocalPawn
+PASS: Pinned 14202 schema/global: LocalController
+PASS: Pinned 14202 schema/global: ViewAngles
+PASS: Pinned 14202 schema/global: BuildNumber
+PASS: Pinned 14202 schema/global: NetworkClient
+PASS: Pinned 14202 schema/global: SignOnState
+PASS: Pinned 14202 schema/global: ClientTick
+PASS: Pinned 14202 schema/global: GameRulesProxy
+PASS: Non-schema candidate retained with live validation: EntityReferenceHandle
+PASS: Non-schema candidate retained with live validation: WeaponVData
+PASS: Every layout offset has explicit provenance or candidate classification
+PASS: 14202 rules come from the exact cs_gamerules proxy and not either conflicting global
+PASS: Rules diagnostics retain proxy identity and actual pointer source
+PASS: The real session verification path accepts validated local rules
+PASS: Valve sessions remain rejected after the rules resolver change
+PASS: An invalid nonzero Valve flag cannot pass session validation
+PASS: An unfinished map still fails sign-on verification
+PASS: Cached rules are invalidated when the proxy changes its rules pointer
+PASS: A named proxy with null rules cannot bypass validation
+PASS: Recycled rules entity references are rejected
+PASS: A proxy must point back to its own entity identity
+PASS: Cached rules reject a changed designer name
+PASS: Designer prefixes do not substitute for exact cs_gamerules identity
+PASS: Duplicate named rules proxies are rejected as ambiguous
+PASS: Corrupt reciprocal entity links cannot select session rules
+PASS: Rules lookup rejects a non-root cycle
+PASS: A cyclic rules lookup exits without waiting for the timeout
+PASS: A complete reciprocal circular list resolves a unique rules proxy
+PASS: Rules before the local pawn are found through previous identity links
+PASS: A changed pawn identity aborts rules discovery
+PASS: No unvalidated session rules fallback is accepted
+PASS: Weapon detection succeeds when the old entity-list global reads 0x1
+PASS: Same entity index with another serial is skipped
+PASS: Entity reference validates serial with the invalid-handle flag adjustment
+PASS: Native sensitivity read preserves the original float precision
+PASS: Main detection reads the M4A1-S mounted silencer flag for its visible profile name
+PASS: Cached M4A1-S detection refreshes the silencer state after removal instead of retaining the old label
+PASS: Invalid M4A1-S silencer flags cannot produce a misleading detection label
+PASS: An active weapon before the pawn is found through the previous identity links
+PASS: A cached weapon with a recycled reference is rejected
+PASS: No entity with the full active handle produces an explicit lookup failure
+PASS: An inconsistent previous/next link is rejected instead of selecting an arbitrary weapon
+PASS: A cyclic identity chain fails without hanging the recorder
+PASS: Cycle detection exits before the lookup timeout
+PASS: Read the patch from the local game folder
+PASS: A skipped engine read is distinct from a zero result
+PASS: Zero engine build stops startup and directs the user to Report
+PASS: Automatic polling defers diagnostic file writes until requested
+PASS: Build-zero report distinguishes engine data from installed patch and layout
+PASS: Core session verification permits detection before recoil services are required
+PASS: Recording still refuses absent recoil services instead of fabricating values
+PASS: Null sensitivity is identified by field instead of claiming that no map is loaded
+PASS: Startup report preserves the failed field, raw value, build and preceding reads
+PASS: UI error handling does not replace the detailed startup report with a generic one
+PASS: Different null fields produce distinct useful startup messages
+PASS: Unreadable memory is distinguished from a successfully read null pointer
+PASS: Internal recoil-state fit recovers known angle and velocity dynamics
+PASS: Internal recoil-state fit retains a sub-millidegree synthetic residual
+PASS: Dynamics replay keeps both recorded shot anchors exact
+PASS: Golden AMC command stream compensates 1ms once per MoveR, including a 20ms gap
+PASS: Command timing compensation preserves the scheduled times and exact X/Y path
+PASS: 300 commands keep a 10ms cadence without accumulating 300ms of command-cost drift
+PASS: Large raw deltas account for every split MoveR while preserving the final scheduled anchor
+PASS: Legacy delay-only convention remains explicit and unchanged
+PASS: Timing metadata restores intended movement and release timestamps during import
+PASS: Smoothing and reimport preserve compensated anchors without applying a second speed-up
+PASS: Sensitivity conversion preserves the compensated timeline and cumulative rounding
+PASS: Reports do not claim that the assumed 1ms convention was measured from hardware
+PASS: Unsupported command-cost metadata cannot silently alter the timeline
+PASS: Conflicting timing metadata is rejected
+PASS: An impossible movement budget fails instead of adding hidden micro delays
+PASS: Legacy RNG matches the independent Park-Miller/shuffle seed-1 vector
+PASS: No-fire reconstruction starts a full 30-shot magazine from reset, without input samples
+PASS: First AK impulse applies the explicitly assumed 0.75 suppression
+PASS: Seed-223 first impulse agrees with the provided AK recording (not a current-engine proof)
+PASS: Identical native inputs and explicit assumptions reproduce the same trajectory
+PASS: No-fire JSON roundtrip preserves native inputs separately from model assumptions
+PASS: Synthetic inputs do not claim live extraction or current engine verification
+PASS: New parameter files identify the current app and layout
+PASS: Offline import preserves the original V0.3.8 build and layout
+PASS: Offline importer rejects a V0.3.8 build paired with a V0.3.10 schema
+PASS: No-fire output declares the Fusion 1ms command convention without claiming a hardware measurement
+PASS: Report never mislabels a simulated no-fire trajectory as direct native extraction
+PASS: No-fire macro holds left click for the modeled magazine and has a 30-second tail
+PASS: No-fire AK uses moderate >=10ms motion rather than 1ms smoothing
+PASS: Every simulated shot anchor survives cumulative rounding and AMC export
+PASS: No-fire converter cannot overwrite an existing AMC/report
+PASS: Extracted JSON cannot overwrite an existing file
+PASS: Sensitivity rescales no-fire movements without changing shot timing
+PASS: Imported verification claims are reset; simulation remains experimental
+PASS: Non-finite cycle is rejected
+PASS: Invalid recoil magnitude is rejected
+PASS: Unverified alternate mode is rejected
+PASS: Semi-auto cannot be silently generated as an automatic spray
+PASS: Implausible magazine is rejected
+PASS: Unsupported negative seed is rejected
+PASS: Different build cannot use the current layout
+PASS: Zero yaw scale is rejected before division
+PASS: Infinite model parameters are rejected
+PASS: Unexpected model timestep is rejected
+PASS: Read-only native interop extracts VData from allocated test-process memory without firing
+PASS: VData with a name different from the active weapon is rejected
+PASS: Reported M4A1-S mismatch is accepted only for item ID 60 and reads silenced VData parameters
+PASS: M4A1-S canonical entity and VData names also remain valid
+PASS: M4A1-S parameters read through the reported alias proceed through selected XML extraction and JSON reimport
+PASS: M4A1-S mode 1 selects the second float of every cycle/recoil field and preserves the raw mode
+PASS: M4A1-S mode 0 still reads all original primary values without mixing the two variants
+PASS: Out-of-range firing mode -1 is rejected before indexing VData floats
+PASS: Out-of-range firing mode 2 is rejected before indexing VData floats
+PASS: Out-of-range firing mode 2147483647 is rejected before indexing VData floats
+PASS: M4A1-S mode 1 with pinned game-asset values passes the full validation that blocked V0.3.5
+PASS: M4A1-S mode 1 completes AMC extraction and JSON reimport without normalizing the mode or substituting primary recoil
+PASS: M4A1-S mode 1 completes XML-only extraction with the same movement totals, release time and existing MoveR calibration
+PASS: Unsilenced M4A1-S reads primary recoil 25/3 while the silenced variant keeps secondary recoil 21/0
+PASS: M4A1-S firing variants reconstruct distinct trajectories from their own native magnitudes and variances
+PASS: File suggestions and snapshot UI distinguish both M4A1-S profiles without changing the canonical weapon ID
+PASS: Unsilenced M4A1-S completes AMC extraction and JSON reimport with its own profile header and primary recoil
+PASS: Unsilenced M4A1-S completes XML extraction with its own file name and unchanged AMC movement/timing calibration
+PASS: Both M4A1-S AMC descriptions identify their firing variant and retain different generated movement totals
+PASS: Conflicting M4A1-S silencer flag and mode are rejected during transition
+PASS: Previous M4A1-S JSON snapshots without a silencer flag remain importable using their recorded firing mode
+PASS: Extraction rejects an invalid silencer boolean rather than assuming mounted or removed
+PASS: M4A1-S mode 1 cannot bypass a false full-auto flag
+PASS: M4A1-S mode 1 cannot bypass an unsupported bullet count
+PASS: Validation identifies the exact failing parameter instead of the old combined full-auto/mode error
+PASS: Diagnostic preserves the actual ID, full-auto flag, bullet count, firing mode and selected recoil values
+PASS: Main UI catch preserves the detailed weapon-parameter diagnostic
+PASS: Imported M4A1-S mode 2 remains unsupported
+PASS: M4A4 cannot inherit the M4A1-S mode 1 exception
+PASS: Mode 1 requires M4A1-S silenced VData even for imported snapshots
+PASS: M4A4 ID 16 cannot accept M4A1-S VData through the entity-name alias
+PASS: Matching silenced names with the wrong item ID are rejected
+PASS: M4A1-S ID alone cannot authorize an unrelated entity name
+PASS: M4A1-S ID and base entity cannot accept unrelated AK VData
+PASS: M4A4 identity remains exact while M4A1-S requires its own silenced VData
+PASS: Reported MP5-SD entity MP7/VData MP5 mismatch is accepted for ID 23 and reads MP5-specific parameters
+PASS: MP5-SD canonical entity and VData names remain valid
+PASS: MP5-SD parameters through the reported alias complete AMC extraction and JSON reimport
+PASS: MP5-SD parameters complete XML-only extraction with the same AMC movement totals and release timing
+PASS: MP7 ID 33 cannot accept MP5-SD VData through the alias
+PASS: Matching MP5-SD names with the wrong MP7 ID remain rejected
+PASS: MP5-SD ID alone cannot authorize an unrelated entity name
+PASS: Imported MP5-SD snapshots cannot substitute MP7 VData
+PASS: MP7 keeps exact-name validation while MP5-SD requires its own variant VData
+PASS: Invalid native boolean cannot masquerade as a full-auto VData
+PASS: Invalid VData pointer is rejected with the field-specific diagnostic
+PASS: V0.1 imports manual labels without claiming automatic verification
+PASS: Recorded rollback 29->28->29 deduplicates to 30 shots
+PASS: Recorder no longer reports 31 shots after rollback
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: Internal recoil dynamics emit moderate movement without generating 1ms steps
+PASS: Report distinguishes direct deterministic recoil state from server trajectory and spread
+PASS: Recorded AK fixture produces a precise self-fitted internal recoil model
+PASS: Recorded AK geometry retains -130,+363 endpoint
+PASS: Internal replay preserves the 2906ms last anchor and 3006ms release
+PASS: AK movement remains moderately spaced rather than 1ms micro steps
+PASS: Every measured shot anchor is within half a mouse count
+PASS: Each shot interval is monotonic and cannot reintroduce small up/down or left/right shakes
+PASS: Intermediate AMC positions use the fitted recoil dynamics instead of the old straight line
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: AMC importer reads source sensitivity and timed cumulative positions
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: AMC smoothing preserves every original cumulative anchor at its exact original time
+PASS: Imported AMC direction reversals and zero-axis plateaus are preserved
+PASS: Irregular AMC gaps use moderate steps without 1ms bursts
+PASS: Original 43-count jumps become at most 9-count steps
+PASS: Imported AMC initial delay, release and total geometry are unchanged
+PASS: AMC import does not invent shot counts or claim current game-memory verification
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: Reimporting a smooth AMC adds no further resampling or geometry drift
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: AMC sensitivity conversion scales cumulative anchors without altering timing
+PASS: AMC smoothing refuses to overwrite its existing output
+PASS: AMC smoothing rejects invalid sensitivity
+PASS: AMC with missing source sensitivity is rejected
+PASS: Unsupported AMC commands are rejected rather than discarded
+PASS: Out-of-range AMC deltas are rejected
+PASS: AMC import requires the original hold-repeat mode
+PASS: AMC import requires the original complete 30000ms anti-repeat tail
+PASS: AMC XML external or declared entities are prohibited
+PASS: AMC import reports incompatible software
+PASS: AMC execution comparison recovers known delay and duration from quantized, 2ms samples
+PASS: Independent horizontal and vertical gains are measured through yaw wraparound
+PASS: Complete execution has a small measured residual under the declared input-angle assumptions
+PASS: Execution fit never claims direct raw-input or bullet-direction verification
+PASS: AMC execution comparison prefers the directly sampled player input angle
+PASS: Execution report retains the selected AMC timeline and measured comparison trace
+PASS: Matching AMC execution does not invent gain or a changed duration
+PASS: Early release is reported as an incomplete comparison
+PASS: No recorded movement cannot be fitted as a successful AMC execution
+PASS: Execution measurement requires a baseline before the click
+PASS: Unordered execution samples are rejected
+PASS: Execution test requires the selected AMC sensitivity in the game
+PASS: Execution test requires the selected AMC weapon
+PASS: Scoped execution cannot be compared against an unscoped AMC
+PASS: Reject the other M4A1-S variant for SILENCER_ON
+PASS: Require the silencer state for SILENCER_ON
+PASS: Reject the other M4A1-S variant for SILENCER_OFF
+PASS: Require the silencer state for SILENCER_OFF
+PASS: Reject the other M4A1-S variant for CON_SILENZIATORE
+PASS: Require the silencer state for CON_SILENZIATORE
+PASS: Reject the other M4A1-S variant for SENZA_SILENZIATORE
+PASS: Require the silencer state for SENZA_SILENZIATORE
+PASS: Test mode identifies F8 as an AMC test and disables automatic recoil export
+PASS: Leaving AMC test restores the regular recorder controls
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: CSV conversion retains actual click release without changing geometry or the anti-repeat tail
+PASS: AMC execution recordings cannot be silently converted into a reference recoil pattern
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: Provided AK AMC converts 58 original moves into 286 moderate steps
+PASS: All 58 provided AMC anchors retain their exact position and timestamp
+PASS: Provided AMC uses at least 10ms gaps and at most 9-count jumps
+PASS: Provided AMC preserves first move, last anchor, release, total X/Y and anti-repeat
+PASS: Report marks interpolation unverified
+PASS: Existing AMC is never overwritten
+PASS: AMC has UTF-16LE BOM
+PASS: Hold repeat type retained
+PASS: Release handler lifts left button
+PASS: One left-down at start
+PASS: Left-up follows held click
+PASS: Fixed anti-repeat tail is 30000ms after left-up
+PASS: Target sensitivity changes geometry while timing and anti-repeat stay fixed
+PASS: Dot and three decimals accepted
+PASS: Comma and incomplete precision rejected
+PASS: Zero sensitivity rejected
+PASS: Missing sensitivity cannot be guessed
+PASS: NaN in recoil tick rejected
+PASS: Missing bullet state cannot be silently interpolated
+PASS: Mouse movement contaminating recoil capture rejected
+PASS: External aim punch rejected
+PASS: Weapon hash change rejected
+PASS: New recordings use item definition and detected sensitivity
+PASS: Sensitivity change within capture rejected
+PASS: Scoped capture cannot use unscoped conversion
+PASS: V0.2.5 direct-state CSV/JSON identity roundtrip
+PASS: New CSV includes input, camera and weapon recoil state in addition to identity/settings fields
+PASS: Disagreement between CSV and JSON weapon rejected
+PASS: Nested ZIP loads paired CSV and JSON without extraction
+PASS: ZIP with multiple recordings requires an explicit selection
+PASS: ZIP missing metadata is rejected
+PASS: Import is culture independent in Italian Windows
+PASS: Converter displays separate source and target sensitivities and protects the source
+PASS: Converter needs a file before exporting
+PASS: Converter uses the compact main window
+PASS: Converter displays separate source and target sensitivities and protects the source
+PASS: Converter needs a file before exporting
+PASS: Converter loads AK47_ORIGINAL_50MS_V022.amc and enables export without a running game
+PASS: Converter reads the original sensitivity from the file
+PASS: Using the original sensitivity locks the target
+PASS: Custom sensitivity unlocks the target
+PASS: Editing the target keeps the original sensitivity intact
+PASS: Converter selector switches the action directly to XML export
+PASS: Only XML from an existing AMC disables sensitivity conversion and preserves the master
+PASS: Direct XML shows the actual locked source value
+PASS: Switching back to AMC restores the custom target without changing the original
+PASS: Converter uses the compact main window
+PASS: Converter displays separate source and target sensitivities and protects the source
+PASS: Converter needs a file before exporting
+PASS: Converter loads AK47_NO_FIRE_SYNTHETIC_TEST.recoil.json and enables export without a running game
+PASS: Converter reads the original sensitivity from the file
+PASS: Using the original sensitivity locks the target
+PASS: Custom sensitivity unlocks the target
+PASS: Editing the target keeps the original sensitivity intact
+PASS: Converter selector switches the action directly to XML export
+PASS: Only XML from an existing AMC disables sensitivity conversion and preserves the master
+PASS: Converter uses the compact main window
+PASS: Converter displays separate source and target sensitivities and protects the source
+PASS: Converter needs a file before exporting
+PASS: Converter loads LEGACY.zip and enables export without a running game
+PASS: Converter reads the original sensitivity from the file
+PASS: Using the original sensitivity locks the target
+PASS: Custom sensitivity unlocks the target
+PASS: Editing the target keeps the original sensitivity intact
+PASS: Converter selector switches the action directly to XML export
+PASS: Only XML from an existing AMC disables sensitivity conversion and preserves the master
+PASS: Converter uses the compact main window
+PASS: Attached verified M249 XML is pinned byte-for-byte
+PASS: Verified M249 golden: 765 moves, X+25/Y+448, 7920ms movement plus 79ms to release
+PASS: M249 reconstructs 7155ms Delay plus 765 individual MoveR costs exactly once
+PASS: All 765 verified M249 X/Y deltas and buffer intervals match golden XML exactly
+PASS: M249 retains 79ms before LeftUp and omits only the 30000ms post-release tail
+PASS: XML export does not change AMC bytes, scale X/Y or resample any movement
+PASS: Synapse 4 uses relative Start Point mouse cursor format (mmtSetting 3)
+PASS: XML LeftDown precedes all buffers and LeftUp follows the release delay
+PASS: XML movement Number equals the sum of buffer time intervals
+PASS: XML initial buffer matches verified M249 origin and has zero delay
+PASS: Existing MoveRCommandCostMs=1 does not add a second timing correction
+PASS: Adjacent chunked MoveR, multiple Delay and zero moves each retain their own 1ms cost
+PASS: Legacy AMC XML preserves every emitted movement and uses its effective calibrated clock
+PASS: Existing no-fire compensated AMC exports to XML with exactly the same effective release time
+PASS: Converter integration still emits the unchanged baseline AMC command stream
+PASS: AMC and XML folders are siblings; selecting either does not nest folders again
+PASS: Recorder offers the same exclusive AMC/XML choice
+PASS: Recorder formats are disabled when macro generation is off
+PASS: Recorder restores both formats when macro generation is enabled
+PASS: AMC execution diagnostic mode disables generation and format selection
+PASS: Leaving diagnostic mode restores format selection
+PASS: Recorder XML option fits the compact 580x436 window
+PASS: Zero release delay is preserved without a guessed pause
+PASS: Synapse seconds and integer buffers are culture independent
+PASS: Existing XML and report are never overwritten
+PASS: Rejected overwrite preserves the XML, report and master AMC
+PASS: Report collision rejects XML before creating output
+PASS: Rejected report collision leaves no partial XML
+PASS: Unsupported AMC command is rejected instead of silently omitted
+PASS: Missing LeftUp cannot produce XML
+PASS: Movement after release is rejected
+PASS: DTD input is rejected without external resolution
+PASS: Actual F8 export path with XML selected creates XML and its extracted parameters
+PASS: XML-only extraction does not require or leave a visible AMC output
+PASS: F8 XML-only output preserves the existing AMC trajectory and calibrated timing exactly
+PASS: XML report keeps the master checksum without referencing a deleted temporary path
+PASS: Actual F8 export path with AMC selected creates only the selected macro format
+PASS: AMC selection preserves the baseline generator command stream byte-for-byte
+PASS: Converter JSON export produces XML directly with the same calibrated no-fire trajectory
+PASS: XML selection on an existing AMC bypasses sensitivity and smoothing and retains every golden M249 command
+PASS: Existing AMC remains the referenced master while only XML is exported
+PASS: Recorder XML output uses the same selected-format pipeline and baseline recorded trajectory
+PASS: Generated temporary AMC and its report are removed after XML export
+PASS: Selected-format XML export reports an existing output instead of silently returning an AMC success
+PASS: Temporary AMC is also removed if XML export fails
+PASS: The extractor XML choice carries into the converter
+PASS: Switching back to AMC restores the conversion action
+PASS: The converter AMC choice carries into the recorder
+PASS: The recorder XML choice carries back to the extractor
+PASS: Converter preview fits the compact window
+PASS: 436 conversion and recording regression checks.
+No CS2 process was opened. Live weapon/sensitivity detection and recoil accuracy need an in-game test.
