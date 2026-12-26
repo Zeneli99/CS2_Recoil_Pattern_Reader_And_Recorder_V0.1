@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Reflection;
 using System.Windows.Forms;
 using System.Xml;
 using RecoilProbe;
@@ -71,20 +70,22 @@ internal static class ExportSelectionChecks {
    });
   },"Selected-format XML export reports an existing output instead of silently returning an AMC success");
   check(!Directory.Exists(temporary),"Temporary AMC is also removed if XML export fails");
-  BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
   Environment.SetEnvironmentVariable("CS2_PROBE_TEST_MODE","1");
   using(MainForm form=new MainForm()) {
-   ComboBox choice=(ComboBox)typeof(MainForm).GetField("format",flags).GetValue(form);choice.SelectedIndex=1;
-   using(ConverterForm next=new ConverterForm()) {
-    check(((ComboBox)typeof(ConverterForm).GetField("format",flags).GetValue(next)).SelectedIndex==1&&
-     ((Button)typeof(ConverterForm).GetField("convert",flags).GetValue(next)).Text=="ESPORTA XML RAZER",
-     "The XML choice carries into a newly opened converter");
-   }
-   choice.SelectedIndex=0;
-   using(RecorderForm next=new RecorderForm()) {
-    check(((ComboBox)typeof(RecorderForm).GetField("format",flags).GetValue(next)).SelectedIndex==0,
-     "Switching back to AMC carries into the newly opened recorder");
-   }
+   form.Show();Application.DoEvents();
+   form.amcChoice.PerformClick();form.xmlChoice.PerformClick();
+   form.Navigate(2);
+   check(form.SelectedFormat==MacroFormat.XmlRazer&&form.xmlChoice.Chosen&&!form.amcChoice.Chosen&&
+    form.primary.Text=="Export XML","The extractor XML choice carries into the converter");
+   form.amcChoice.PerformClick();
+   check(form.primary.Text=="Convert to AMC","Switching back to AMC restores the conversion action");
+   form.Navigate(1);
+   check(form.SelectedFormat==MacroFormat.Amc&&form.amcChoice.Chosen&&!form.xmlChoice.Chosen,
+    "The converter AMC choice carries into the recorder");
+   form.xmlChoice.PerformClick();form.Navigate(0);
+   check(form.SelectedFormat==MacroFormat.XmlRazer&&form.xmlChoice.Chosen&&!form.amcChoice.Chosen,
+    "The recorder XML choice carries back to the extractor");
+   form.amcChoice.PerformClick();
   }
  }
 }

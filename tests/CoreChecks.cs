@@ -55,30 +55,42 @@ internal static class CoreChecks {
   }
   Check(!t.Left&&t.Tail==30000,"Fixed anti-repeat tail is 30000ms after left-up");return t;
  }
- private static void Preview(Form form,string output,string amcPath=null) {
-  using(form){
-   form.Show();Application.DoEvents();
-   if(amcPath!=null) {
-    System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
-    typeof(ConverterForm).GetMethod("LoadRecording",flags).Invoke(form,new object[] {amcPath});
+ private static void Preview(string output,string input=null) {
+  using(MainForm form=new MainForm()){
+   form.Show();form.Navigate(2);Application.DoEvents();
+   form.SelectedFormat=MacroFormat.Amc;
+   Check(form.sourceSens.Visible&&form.sourceSens.ReadOnly&&form.target.Visible,
+    "Converter displays separate source and target sensitivities and protects the source");
+   Check(!form.primary.Enabled&&form.primary.Text=="Convert to AMC","Converter needs a file before exporting");
+   if(input!=null) {
+    form.LoadRecording(input);
     Stopwatch loading=Stopwatch.StartNew();
-    while((bool)typeof(ConverterForm).GetField("busy",flags).GetValue(form)&&loading.ElapsedMilliseconds<3000) {
+    while(form.busy&&loading.ElapsedMilliseconds<3000) {
      Application.DoEvents();Thread.Sleep(10);
     }
-    string inputField=amcPath.EndsWith(".recoil.json",StringComparison.OrdinalIgnoreCase)?"snapshot":"amc";
-    Check(typeof(ConverterForm).GetField(inputField,flags).GetValue(form)!=null&&
-     ((Button)typeof(ConverterForm).GetField("convert",flags).GetValue(form)).Enabled,
-     "Converter opens "+inputField+" asynchronously and enables export without a running game");
-    ComboBox format=(ComboBox)typeof(ConverterForm).GetField("format",flags).GetValue(form);format.SelectedIndex=1;
-    Check(((Button)typeof(ConverterForm).GetField("convert",flags).GetValue(form)).Text=="ESPORTA XML RAZER",
+    bool direct=input.EndsWith(".amc",StringComparison.OrdinalIgnoreCase);
+    bool snapshot=input.EndsWith(".recoil.json",StringComparison.OrdinalIgnoreCase);
+    Check(!form.busy&&form.primary.Enabled&&(form.amc!=null)==direct&&(form.snapshot!=null)==snapshot&&
+     (form.data!=null)==(!direct&&!snapshot),
+     "Converter loads "+Path.GetFileName(input)+" and enables export without a running game");
+    Check(form.sourceSens.ReadOnly&&form.sourceSens.Text=="1.250","Converter reads the original sensitivity from the file");
+    if(!form.original.Chosen)form.original.PerformClick();
+    Check(form.original.Chosen&&form.target.ReadOnly,"Using the original sensitivity locks the target");
+    form.original.PerformClick();
+    Check(!form.original.Chosen&&!form.target.ReadOnly&&form.target.Enabled,"Custom sensitivity unlocks the target");
+    form.target.Text="2.500";
+    Check(form.sourceSens.Text=="1.250"&&form.target.Text=="2.500"&&form.primary.Enabled,
+     "Editing the target keeps the original sensitivity intact");
+    form.xmlChoice.PerformClick();
+    Check(form.SelectedFormat==MacroFormat.XmlRazer&&form.primary.Text=="Export XML"&&form.primary.Enabled,
      "Converter selector switches the action directly to XML export");
-    Check(((CheckBox)typeof(ConverterForm).GetField("original",flags).GetValue(form)).Enabled==(inputField!="amc"),
-     "XML from an existing AMC disables sensitivity conversion and preserves the master");
+    Check(form.original.Enabled==!direct&&form.target.ReadOnly==direct,
+     "Only XML from an existing AMC disables sensitivity conversion and preserves the master");
    }
    form.Refresh();Application.DoEvents();
+   Check(form.ClientSize==new Size(580,436),"Converter uses the compact main window");
    foreach(Control child in form.Controls)
-    if(child.Right>540||child.Bottom>360||child.Left<0||child.Top<0)
-     throw new Exception("Control outside compact form");
+    if(!form.ClientRectangle.Contains(child.Bounds))throw new Exception("Control outside converter: "+child.Name);
    using(Bitmap bitmap=new Bitmap(form.Width,form.Height)){
     form.DrawToBitmap(bitmap,new Rectangle(0,0,form.Width,form.Height));bitmap.Save(output);
    }
@@ -208,12 +220,44 @@ internal static class CoreChecks {
   Marshal.WriteIntPtr(address,Layout.EntityPrevious,previous);
   Marshal.WriteIntPtr(address,Layout.EntityNext,next);
  }
+ private static string StartupBuildContext(Game session,string output) {
+  // Exercise the production report text without running Game's process-discovery constructor.
+  string gameFolder=Path.Combine(output,"StartupFixture","game");
+  string executable=Path.Combine(gameFolder,"bin","win64","cs2.exe");
+  string patchFolder=Path.Combine(gameFolder,"csgo");
+  Directory.CreateDirectory(patchFolder);
+  File.WriteAllLines(Path.Combine(patchFolder,"steam.inf"),new[]{
+   "ClientVersion=2000955","PatchVersion=1.42.0.2","SourceRevision=1234"});
+  BuildInfo installed=BuildInfo.Read(executable);
+  Check(installed.PatchBuild==14202&&installed.Revision=="1234","Read the patch from the local game folder");
+  const System.Reflection.BindingFlags fields=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+  typeof(Game).GetField("installed",fields).SetValue(session,installed);
+  Check(session.StartupContext().Contains("Engine build: not read"),"A skipped engine read is distinct from a zero result");
+  typeof(Game).GetField("readBuild",fields).SetValue(session,true);
+  session.Build=0;
+  InvalidOperationException failure=null;
+  try{installed.Validate(session.Build);}catch(InvalidOperationException ex){failure=ex;}
+  Check(failure!=null&&failure.Message.Contains("Engine build unavailable (0)")&&failure.Message.Contains("Report"),
+   "Zero engine build stops startup and directs the user to Report");
+  Diagnostics.ReportDirectory=output;
+  Diagnostics.Record(failure,session.StartupContext(),null);
+  string report=File.ReadAllText(Diagnostics.LastPath);
+  Check(report.Contains("RecoilLabs V0.3.9 - CS2 DIAGNOSTICS")&&report.Contains("Saved locally")&&
+   report.Contains("Layout: 14202 / source "+Layout.SourceCommit)&&report.Contains("Engine build: 0 (unavailable)")&&
+   report.Contains("Supported build: 14202")&&report.Contains("steam.inf: PatchVersion 1.42.0.2 (build 14202)")&&
+   report.Contains("SourceRevision: 1234")&&report.Contains("Local server module: not detected")&&
+   report.Contains("client.dll: unknown @0x")&&report.Contains("engine2.dll: unknown @0x")&&
+   report.Contains("ERROR: "+failure.Message),"Build-zero report distinguishes engine data from installed patch and layout");
+  session.Build=Layout.TargetBuild;installed.Validate(session.Build);
+  typeof(Game).GetField("localServer",fields).SetValue(session,true);
+  return session.StartupContext();
+ }
  private static void StartupDiagnostics(string output) {
   List<IntPtr> allocations=new List<IntPtr>();
   try {
    IntPtr client=Allocate(allocations,0x2800000),pawn=Allocate(allocations,0x3000);
    IntPtr weapons=Allocate(allocations,0x100),sensitivity=Allocate(allocations,0x100);
-   IntPtr engine=Allocate(allocations,0x920000),network=Allocate(allocations,0x400);
+   IntPtr engine=Allocate(allocations,Layout.NetworkClient+IntPtr.Size),network=Allocate(allocations,0x400);
    IntPtr rules=Allocate(allocations,0x200);
    IntPtr root=Allocate(allocations,0x70),decoy=Allocate(allocations,0x70),target=Allocate(allocations,0x70);
    IntPtr weapon=Allocate(allocations,0x2000),name=Marshal.StringToHGlobalAnsi("weapon_ak47");
@@ -248,11 +292,11 @@ internal static class CoreChecks {
     Marshal.WriteIntPtr(target,Layout.DesignerName,m4Name);Marshal.WriteInt32(weapon,Layout.WeaponClip,20);
     Marshal.WriteByte(weapon,Layout.WeaponSilencerOn,1);
     GameIdentity m4Identity=IdentityReader.Read(memory,client.ToInt64(),pawn.ToInt64(),null);
-    Check(m4Identity.SilencerOn==true&&WeaponVariant.DisplayName(m4Identity)=="M4A1-S con silenziatore",
+    Check(m4Identity.SilencerOn==true&&WeaponVariant.DisplayName(m4Identity)=="M4A1-S · Silencer on",
      "Main detection reads the M4A1-S mounted silencer flag for its visible profile name");
     Marshal.WriteByte(weapon,Layout.WeaponSilencerOn,0);
     GameIdentity withoutSilencer=IdentityReader.Read(memory,client.ToInt64(),pawn.ToInt64(),m4Identity);
-    Check(withoutSilencer.SilencerOn==false&&WeaponVariant.DisplayName(withoutSilencer)=="M4A1-S senza silenziatore",
+    Check(withoutSilencer.SilencerOn==false&&WeaponVariant.DisplayName(withoutSilencer)=="M4A1-S · Silencer off",
      "Cached M4A1-S detection refreshes the silencer state after removal instead of retaining the old label");
     Marshal.WriteByte(weapon,Layout.WeaponSilencerOn,2);
     Reject(delegate{IdentityReader.Read(memory,client.ToInt64(),pawn.ToInt64(),m4Identity);},
@@ -300,11 +344,13 @@ internal static class CoreChecks {
     Marshal.WriteIntPtr(rulesIdentity,Layout.DesignerName,rulesName);
     Marshal.WriteIntPtr(rulesProxy,Layout.EntityIdentity,rulesIdentity);
     Marshal.WriteIntPtr(rulesProxy,Layout.GameRulesProxy,rules);
+    string startup;
     using(Process own=Process.GetCurrentProcess()) {
      Game session=(Game)FormatterServices.GetUninitializedObject(typeof(Game));
-     session.Process=own;session.Memory=memory;session.Client=client.ToInt64();
+     session.Process=own;session.Pid=own.Id;session.Memory=memory;session.Client=client.ToInt64();
      session.Engine=engine.ToInt64();session.Pawn=pawn.ToInt64();session.Rules=rules.ToInt64();
      session.RulesReference=SessionRulesReference.Read(memory,pawn.ToInt64());
+     startup=StartupBuildContext(session,output);
      session.Services=0;session.VerifySession();
      Check(true,"Core session verification permits detection before recoil services are required");
      Reject(delegate{session.Read();},"Recording still refuses absent recoil services instead of fabricating values");
@@ -313,14 +359,15 @@ internal static class CoreChecks {
     MemoryFieldException settings=PointerFailure(delegate{
      IdentityReader.Read(memory,client.ToInt64(),pawn.ToInt64(),null);
     });
-    Check(settings.Field=="Impostazione sensibilita'"&&settings.Value==0&&
-     settings.Message.IndexOf("mappa",StringComparison.OrdinalIgnoreCase)<0,
+    Check(settings.Field=="Sensitivity setting"&&settings.Value==0&&
+     settings.Message.IndexOf("map",StringComparison.OrdinalIgnoreCase)<0,
      "Null sensitivity is identified by field instead of claiming that no map is loaded");
     Diagnostics.ReportDirectory=output;
-    Diagnostics.Record(settings,"Build letta: 14188; TEST PROCESS ONLY",memory.PointerTrace);
+    Diagnostics.Record(settings,startup,memory.PointerTrace);
     string diagnostic=File.ReadAllText(Diagnostics.LastPath);
-    Check(diagnostic.Contains("Impostazione sensibilita'")&&diagnostic.Contains("Valore: 0x0")&&
-     diagnostic.Contains("Build letta: 14188")&&diagnostic.Contains("PUNTATORI LETTI"),
+    Check(diagnostic.Contains("Sensitivity setting")&&diagnostic.Contains("Value: 0x0")&&
+     diagnostic.Contains("Engine build: 14202")&&diagnostic.Contains("Local server module: loaded")&&
+     diagnostic.Contains("POINTER TRACE"),
      "Startup report preserves the failed field, raw value, build and preceding reads");
     Diagnostics.Record(settings);
     Check(File.ReadAllText(Diagnostics.LastPath)==diagnostic,
@@ -329,9 +376,9 @@ internal static class CoreChecks {
     MemoryFieldException services=PointerFailure(delegate{
      IdentityReader.Read(memory,client.ToInt64(),pawn.ToInt64(),null);
     });
-    Check(services.Field=="Servizi delle armi"&&services.Field!=settings.Field,
+    Check(services.Field=="Weapon services"&&services.Field!=settings.Field,
      "Different null fields produce distinct useful startup messages");
-    MemoryFieldException unreadable=PointerFailure(delegate{memory.NamedPointer(0,"Campo inaccessibile");});
+    MemoryFieldException unreadable=PointerFailure(delegate{memory.NamedPointer(0,"Inaccessible field");});
     Check(!unreadable.Value.HasValue&&unreadable.InnerException!=null,
      "Unreadable memory is distinguished from a successfully read null pointer");
    }
@@ -412,16 +459,13 @@ internal static class CoreChecks {
   Reject(delegate{AmcExecutionCheck.ValidateIdentity(macro,equipped);},
    "Scoped execution cannot be compared against an unscoped AMC");
   Environment.SetEnvironmentVariable("CS2_PROBE_TEST_MODE","1");
-  using(RecorderForm form=new RecorderForm()) {
-   System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
-   System.Reflection.MethodInfo mode=typeof(RecorderForm).GetMethod("SetExecutionTest",flags);
-   mode.Invoke(form,new object[] {macro});
-   Check(((Button)typeof(RecorderForm).GetField("record",flags).GetValue(form)).Text=="PROVA AMC · F8"&&
-    !((CheckBox)typeof(RecorderForm).GetField("autoAmc",flags).GetValue(form)).Enabled,
+  using(MainForm form=new MainForm()) {
+   form.Show();form.Navigate(1);Application.DoEvents();
+   form.SetExecutionTest(macro);
+   Check(form.primary.Text=="Test AMC"&&form.primary.Shortcut=="F8"&&!form.generate.Enabled,
     "Test mode identifies F8 as an AMC test and disables automatic recoil export");
-   mode.Invoke(form,new object[] {null});
-   Check(((CheckBox)typeof(RecorderForm).GetField("autoAmc",flags).GetValue(form)).Enabled&&
-    ((Button)typeof(RecorderForm).GetField("record",flags).GetValue(form)).Text=="ARMA / FERMA · F8",
+   form.SetExecutionTest(null);
+   Check(form.generate.Enabled&&form.primary.Text=="Record"&&form.primary.Shortcut=="F8",
     "Leaving AMC test restores the regular recorder controls");
   }
  }
@@ -612,11 +656,12 @@ internal static class CoreChecks {
     Check(RecordingIO.Parse(csv,json).Sensitivity==1.25,"Import is culture independent in Italian Windows");
    }finally{Thread.CurrentThread.CurrentCulture=saved;}
    Environment.SetEnvironmentVariable("CS2_PROBE_TEST_MODE","1");
-   Preview(new ConverterForm(),Path.Combine(output,"UI_CONVERTER.png"));
-   Preview(new ConverterForm(),Path.Combine(output,"UI_CONVERTER_AMC.png"),
+   Preview(Path.Combine(output,"UI_CONVERTER.png"));
+   Preview(Path.Combine(output,"UI_CONVERTER_AMC.png"),
     Path.Combine(fixtures,"AK47_ORIGINAL_50MS_V022.amc"));
-   Preview(new ConverterForm(),Path.Combine(output,"UI_CONVERTER_NO_FIRE.png"),
+   Preview(Path.Combine(output,"UI_CONVERTER_NO_FIRE.png"),
     Path.Combine(output,"AK47_NO_FIRE_SYNTHETIC_TEST.recoil.json"));
+   Preview(Path.Combine(output,"UI_CONVERTER_RECORDING.png"),zip);
    RazerChecks.Run(fixtures,output,Check,Reject);
    ExportSelectionChecks.Run(output,legacy,Check,Reject);
    Check(File.Exists(Path.Combine(output,"UI_CONVERTER.png")),"Converter preview fits the compact window");

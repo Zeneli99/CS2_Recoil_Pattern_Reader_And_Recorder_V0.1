@@ -27,7 +27,7 @@ namespace RecoilProbe {
   internal static string Name(int definition) {
    string name;
    if (!Names.TryGetValue(definition, out name))
-    throw new InvalidOperationException("Equipaggia un'arma da fuoco riconosciuta (ID " + definition + ").");
+    throw new InvalidOperationException("Equip a supported firearm (current ID " + definition + ").");
    return name;
   }
   internal static bool IsFullAuto(int definition) {
@@ -43,7 +43,7 @@ namespace RecoilProbe {
   internal static bool? ReadSilencerState(ReadMemory memory,long weapon,int definition) {
    if(definition!=60)return null;
    byte value=memory.Byte(weapon+Layout.WeaponSilencerOn);
-   if(value>1)throw new InvalidOperationException("Flag silenziatore M4A1-S non valido: "+value+".");
+   if(value>1)throw new InvalidOperationException("Invalid M4A1-S silencer flag: "+value+".");
    return value==1;
   }
   internal static string ReadName(ReadMemory memory, long address) {
@@ -51,10 +51,10 @@ namespace RecoilProbe {
    for (int i = 0; i < 80; i++) {
     byte value = memory.Byte(address + i);
     if (value == 0) return result.ToString();
-    if (value < 32 || value > 126) throw new InvalidOperationException("Nome arma in memoria non valido.");
+    if (value < 32 || value > 126) throw new InvalidOperationException("Invalid weapon name in memory.");
     result.Append((char)value);
    }
-   throw new InvalidOperationException("Nome arma troppo lungo.");
+   throw new InvalidOperationException("The weapon name is too long.");
   }
   private static uint Reference(byte[] identity) {
    uint stored=BitConverter.ToUInt32(identity,Layout.EntityReferenceHandle);
@@ -63,24 +63,24 @@ namespace RecoilProbe {
   }
   private static byte[] ReadNode(ReadMemory memory,long address) {
    try{return memory.Bytes(address,Layout.EntityNext+8);}
-   catch(Exception ex){throw new MemoryFieldException("Catena delle identita' entita'",address,null,ex);}
+   catch(Exception ex){throw new MemoryFieldException("Entity identity chain",address,null,ex);}
   }
   private static long Match(ReadMemory memory,long address,byte[] node,uint handle) {
    if(Reference(node)!=handle)return 0;
    long entity=BitConverter.ToInt64(node,0);
    if(entity<0x10000||entity>0x00007FFFFFFFFFFF)
-    throw new MemoryFieldException("Entita' dell'arma attiva",address,entity,null);
-   if(memory.NamedPointer(entity+Layout.EntityIdentity,"Identita' dell'arma")!=address)
-    throw new InvalidOperationException("Identita' dell'arma non coerente con il suo riferimento.");
+    throw new MemoryFieldException("Active weapon entity",address,entity,null);
+   if(memory.NamedPointer(entity+Layout.EntityIdentity,"Weapon identity")!=address)
+    throw new InvalidOperationException("The weapon identity does not match its reference.");
    return entity;
   }
   internal static long Resolve(ReadMemory memory,long pawn,uint handle) {
    if(handle==0xFFFFFFFF||(handle&EntryMask)==0)
-    throw new InvalidOperationException("Nessuna arma attiva.");
-   long root=memory.NamedPointer(pawn+Layout.EntityIdentity,"Identita' del giocatore locale");
+    throw new InvalidOperationException("No active weapon.");
+   long root=memory.NamedPointer(pawn+Layout.EntityIdentity,"Local player identity");
    byte[] first=ReadNode(memory,root);
    if(BitConverter.ToInt64(first,0)!=pawn)
-    throw new InvalidOperationException("Identita' del giocatore locale non coerente.");
+    throw new InvalidOperationException("Inconsistent local player identity.");
    long match=Match(memory,root,first,handle);if(match!=0)return match;
    HashSet<long> visited=new HashSet<long>();visited.Add(root);
    Stopwatch duration=Stopwatch.StartNew();
@@ -90,26 +90,26 @@ namespace RecoilProbe {
     long previous=root,current=BitConverter.ToInt64(first,nextField);
     while(current!=0 && !visited.Contains(current)) {
      if(visited.Count>=MaximumEntityLookup||duration.ElapsedMilliseconds>2000)
-      throw new InvalidOperationException("Riconoscimento arma interrotto: elenco entita' non stabile.");
+      throw new InvalidOperationException("Weapon detection stopped because the entity list is unstable.");
      visited.Add(current);byte[] node=ReadNode(memory,current);
      if(BitConverter.ToInt64(node,oppositeField)!=previous)
-      throw new InvalidOperationException("Elenco entita' cambiato durante il riconoscimento. Riprova.");
+      throw new InvalidOperationException("The entity list changed during weapon detection. Try again.");
      match=Match(memory,current,node,handle);if(match!=0)return match;
      previous=current;current=BitConverter.ToInt64(node,nextField);
     }
    }
-   throw new InvalidOperationException("Arma attiva non trovata nella catena delle entita'. Riprova con l'arma equipaggiata.");
+   throw new InvalidOperationException("The active weapon was not found in the entity list. Equip the weapon and try again.");
   }
   private static void VerifyCachedReference(ReadMemory memory,GameIdentity cached,uint handle) {
-   long identity=memory.NamedPointer(cached.WeaponAddress+Layout.EntityIdentity,"Identita' dell'arma");
+   long identity=memory.NamedPointer(cached.WeaponAddress+Layout.EntityIdentity,"Weapon identity");
    byte[] node=ReadNode(memory,identity);
    if(BitConverter.ToInt64(node,0)!=cached.WeaponAddress||Reference(node)!=handle)
-    throw new InvalidOperationException("Riferimento dell'arma non piu' valido. Ripeti la registrazione.");
+    throw new InvalidOperationException("The weapon reference has expired. Record again.");
   }
   internal static GameIdentity Read(ReadMemory memory, long client, long pawn, GameIdentity cached) {
-   long services = memory.NamedPointer(pawn + Layout.WeaponServices,"Servizi delle armi");
+   long services = memory.NamedPointer(pawn + Layout.WeaponServices,"Weapon services");
    uint before = BitConverter.ToUInt32(memory.Bytes(services + Layout.ActiveWeapon, 4), 0);
-   long sensPointer = memory.NamedPointer(client + Layout.Sensitivity,"Impostazione sensibilita\'");
+   long sensPointer = memory.NamedPointer(client + Layout.Sensitivity,"Sensitivity setting");
    GameIdentity result = new GameIdentity();
    result.WeaponHandle = before;
    if (cached != null && cached.WeaponHandle == before) {
@@ -122,10 +122,10 @@ namespace RecoilProbe {
     result.ItemDefinitionIndex = BitConverter.ToUInt16(memory.Bytes(result.WeaponAddress +
      Layout.AttributeManager + Layout.ItemView + Layout.ItemDefinitionIndex, 2), 0);
     result.WeaponName = WeaponCatalog.Name(result.ItemDefinitionIndex);
-    long identity = memory.NamedPointer(result.WeaponAddress + Layout.EntityIdentity,"Identita\' dell\'arma");
-    result.DesignerName = ReadName(memory, memory.NamedPointer(identity + Layout.DesignerName,"Nome dell\'arma"));
+    long identity = memory.NamedPointer(result.WeaponAddress + Layout.EntityIdentity,"Weapon identity");
+    result.DesignerName = ReadName(memory, memory.NamedPointer(identity + Layout.DesignerName,"Weapon name"));
     if (!result.DesignerName.StartsWith("weapon_", StringComparison.Ordinal))
-     throw new InvalidOperationException("L'entita' equipaggiata non e' un'arma.");
+     throw new InvalidOperationException("The equipped item is not a weapon.");
    }
    result.Sensitivity = memory.Float(sensPointer + Layout.SensitivityValue);
    result.PawnMouseSensitivity = memory.Float(pawn + Layout.PawnMouseSensitivity);
@@ -134,11 +134,11 @@ namespace RecoilProbe {
    result.SilencerOn = ReadSilencerState(memory,result.WeaponAddress,result.ItemDefinitionIndex);
    result.Ammo = memory.Int(result.WeaponAddress + Layout.WeaponClip);
    if (!ValidSensitivity(result.Sensitivity) || result.Ammo < 0 || result.Ammo > 1000)
-    throw new InvalidOperationException("Sensibilita' o munizioni non plausibili. Lettura interrotta.");
+    throw new InvalidOperationException("Unexpected sensitivity or ammunition value. Reading stopped.");
    if (FloatInvalid(result.PawnMouseSensitivity) || FloatInvalid(result.FovSensitivityAdjust))
-    throw new InvalidOperationException("Scala mouse/FOV non valida.");
+    throw new InvalidOperationException("Invalid mouse or FOV scale.");
    uint after = BitConverter.ToUInt32(memory.Bytes(services + Layout.ActiveWeapon, 4), 0);
-   if (before != after) throw new InvalidOperationException("Arma cambiata durante la lettura.");
+   if (before != after) throw new InvalidOperationException("The weapon changed during the read.");
    return result;
   }
   private static bool FloatInvalid(float f) { return Single.IsNaN(f) || Single.IsInfinity(f); }

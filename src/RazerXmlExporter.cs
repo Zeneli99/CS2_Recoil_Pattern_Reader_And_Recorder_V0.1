@@ -33,13 +33,13 @@ namespace RecoilProbe {
   private const int MaxBytes=2*1024*1024;
   private static string One(XmlNode node,string path) {
    XmlNodeList found=node.SelectNodes(path);
-   if(found.Count!=1)throw new InvalidOperationException("Campo AMC assente o duplicato: "+path);
+   if(found.Count!=1)throw new InvalidOperationException("Missing or duplicate AMC field: "+path);
    return found[0].InnerText.Trim();
   }
   private static int Number(string value) {
    int number;
    if(!Int32.TryParse(value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out number))
-    throw new InvalidOperationException("Numero AMC non valido.");
+    throw new InvalidOperationException("Invalid number in the AMC file.");
    return number;
   }
   private static List<Buffer> Read(byte[] bytes,RazerXmlResult result) {
@@ -49,48 +49,48 @@ namespace RecoilProbe {
    try {
     using(MemoryStream stream=new MemoryStream(bytes))
     using(XmlReader reader=XmlReader.Create(stream,settings))xml.Load(reader);
-   } catch(XmlException ex){throw new InvalidOperationException("XML AMC non valido.",ex);}
+   } catch(XmlException ex){throw new InvalidOperationException("Invalid XML in the AMC file.",ex);}
    XmlNodeList macros=xml.SelectNodes("/Root/DefaultMacro");
-   if(macros.Count!=1)throw new InvalidOperationException("Serve un solo DefaultMacro AMC.");
+   if(macros.Count!=1)throw new InvalidOperationException("The AMC file must contain exactly one DefaultMacro.");
    XmlNode macro=macros[0];
    if(One(macro,"GUIOption/RepeatType")!="1"||One(macro,"KeyUp/Syntax")!="LeftUp 1")
-    throw new InvalidOperationException("L'AMC deve usare click hold e rilascio LeftUp.");
+    throw new InvalidOperationException("The AMC file must use hold mode with LeftUp on release.");
    List<Buffer> buffers=new List<Buffer>();buffers.Add(new Buffer {X=500,Y=300,Time=0});
    int pending=0,x=500,y=300,lines=0;bool down=false,released=false;
    foreach(string raw in One(macro,"KeyDown/Syntax").Split(new char[] {'\r','\n'},StringSplitOptions.RemoveEmptyEntries)) {
     string[] p=raw.Split(new char[] {' ','\t'},StringSplitOptions.RemoveEmptyEntries);
     if(p.Length==0)continue;
-    if(++lines>30000)throw new InvalidOperationException("Troppi comandi nell'AMC.");
+    if(++lines>30000)throw new InvalidOperationException("Too many commands in the AMC file.");
     if(p[0]=="LeftDown"&&p.Length==2&&p[1]=="1") {
-     if(down||released||lines!=1)throw new InvalidOperationException("LeftDown AMC fuori posto.");
+     if(down||released||lines!=1)throw new InvalidOperationException("Unexpected LeftDown in the AMC file.");
      down=true;
     } else if(p[0]=="Delay"&&p.Length==3&&p[2]=="ms") {
      int delay=Number(p[1]);
-     if(delay<0||delay>30000||(!down&&!released))throw new InvalidOperationException("Delay AMC non valido.");
+     if(delay<0||delay>30000||(!down&&!released))throw new InvalidOperationException("Invalid AMC delay.");
      if(released) {
       result.IgnoredTailMs=checked(result.IgnoredTailMs+delay);
-      if(result.IgnoredTailMs>30000)throw new InvalidOperationException("Pausa AMC oltre 30000 ms.");
+      if(result.IgnoredTailMs>30000)throw new InvalidOperationException("The AMC pause exceeds 30000 ms.");
      } else {
       pending=checked(pending+delay);
-      if(result.MovementDurationMs+pending>20000)throw new InvalidOperationException("Durata AMC oltre 20 secondi.");
+      if(result.MovementDurationMs+pending>20000)throw new InvalidOperationException("AMC duration exceeds 20 seconds.");
      }
     } else if(p[0]=="MoveR"&&p.Length==3) {
-     if(!down||released)throw new InvalidOperationException("MoveR deve essere dentro il click hold.");
+     if(!down||released)throw new InvalidOperationException("MoveR must occur while the button is held.");
      int dx=Number(p[1]),dy=Number(p[2]);
-     if(dx< -127||dx>127||dy< -127||dy>127)throw new InvalidOperationException("MoveR AMC fuori scala.");
+     if(dx< -127||dx>127||dy< -127||dy>127)throw new InvalidOperationException("AMC MoveR is out of range.");
      // Use raw Delay commands, not AmcInput anchors: they can merge adjacent moves.
      // Even a compensated AMC already budgets 1ms per MoveR; rebuild that clock ONCE.
      int time=pending+1;x+=dx;y+=dy;result.MoveCommands++;
      result.DelayBeforeLastMoveMs+=pending;result.MovementDurationMs+=time;pending=0;
      if(result.MoveCommands>10000||result.MovementDurationMs>20000)
-      throw new InvalidOperationException("Traiettoria AMC oltre i limiti.");
+      throw new InvalidOperationException("The AMC path exceeds the allowed range.");
      buffers.Add(new Buffer {X=x,Y=y,Time=time});
     } else if(p[0]=="LeftUp"&&p.Length==2&&p[1]=="1") {
-     if(!down||released||result.MoveCommands==0)throw new InvalidOperationException("LeftUp AMC fuori posto.");
+     if(!down||released||result.MoveCommands==0)throw new InvalidOperationException("Unexpected LeftUp in the AMC file.");
      down=false;released=true;result.ReleaseDelayMs=pending;pending=0;
-    } else throw new InvalidOperationException("Comando AMC non supportato: "+p[0]);
+    } else throw new InvalidOperationException("Unsupported AMC command: "+p[0]);
    }
-   if(!released||down)throw new InvalidOperationException("AMC incompleto: manca LeftUp.");
+   if(!released||down)throw new InvalidOperationException("Incomplete AMC. LeftUp is missing.");
    result.TotalX=x-500;result.TotalY=y-300;
    result.ReleaseTimeMs=result.MovementDurationMs+result.ReleaseDelayMs;
    return buffers;
@@ -111,10 +111,10 @@ namespace RecoilProbe {
    string master=Path.GetFullPath(masterAmc),path=Path.GetFullPath(output);
    if(!String.Equals(Path.GetExtension(master),".amc",StringComparison.OrdinalIgnoreCase)||
     !String.Equals(Path.GetExtension(path),".xml",StringComparison.OrdinalIgnoreCase))
-    throw new InvalidOperationException("Servono un master .amc e un output .xml.");
+    throw new InvalidOperationException("An .amc source and an .xml output file are required.");
    byte[] input;
    using(FileStream stream=new FileStream(master,FileMode.Open,FileAccess.Read,FileShare.Read)) {
-    if(stream.Length>MaxBytes)throw new InvalidOperationException("AMC oltre il limite di 2 MB.");
+    if(stream.Length>MaxBytes)throw new InvalidOperationException("The AMC file exceeds the 2 MB limit.");
     using(MemoryStream copy=new MemoryStream()){stream.CopyTo(copy);input=copy.ToArray();}
    }
    RazerXmlResult result=new RazerXmlResult {MasterAmcPath=master,XmlPath=path,
@@ -122,7 +122,7 @@ namespace RecoilProbe {
    if(temporaryMaster)result.MasterAmcPath=null;
    using(SHA256 hash=SHA256.Create())result.MasterAmcSha256=BitConverter.ToString(hash.ComputeHash(input)).Replace("-","").ToLowerInvariant();
    List<Buffer> buffers=Read(input,result);
-   if(File.Exists(path)||File.Exists(result.ReportPath))throw new InvalidOperationException("Output XML gia' esistente. Scegli un nome nuovo.");
+   if(File.Exists(path)||File.Exists(result.ReportPath))throw new InvalidOperationException("The XML output already exists. Choose a new name.");
    byte[] content;
    using(MemoryStream bytes=new MemoryStream()) {
     XmlWriterSettings settings=new XmlWriterSettings {Encoding=new UTF8Encoding(false),Indent=true,

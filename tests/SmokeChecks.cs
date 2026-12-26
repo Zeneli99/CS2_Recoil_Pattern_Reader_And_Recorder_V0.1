@@ -26,6 +26,17 @@ internal static class SmokeChecks {
  private static T Field<T>(object value, string field) {
   return (T)value.GetType().GetField(field, Member).GetValue(value);
  }
+ private static T Property<T>(object value, string name) {
+  return (T)value.GetType().GetProperty(name, Member).GetValue(value, null);
+ }
+ private static bool HasEditableInput(Control parent) {
+  foreach(Control child in parent.Controls) {
+   if(!child.Visible)continue;
+   TextBoxBase box=child as TextBoxBase;
+   if((box!=null&&!box.ReadOnly)||child is ComboBox||child is NumericUpDown||HasEditableInput(child))return true;
+  }
+  return false;
+ }
  [STAThread]
  private static int Main(string[] args) {
   try {
@@ -34,14 +45,14 @@ internal static class SmokeChecks {
    Assembly program = Assembly.LoadFrom(executable);
    Check(IntPtr.Size == 8, "Windows x64 test process");
    Check(program.GetName().ProcessorArchitecture == ProcessorArchitecture.Amd64, "EXE targets AMD64");
-   Check(program.GetName().Version.ToString() == "0.3.8.0", "Version 0.3.8.0");
+   Check(program.GetName().Version.ToString() == "0.3.9.0", "Version 0.3.9.0");
    Check(program.EntryPoint.IsDefined(typeof(STAThreadAttribute), false), "GUI entry point uses STA");
    Type native = program.GetType("RecoilProbe.Native", true);
    uint rights = (uint)native.GetField("ReadOnlyRights", Static).GetRawConstantValue();
    Check(rights == 0x0410, "Process access is query plus VM_READ");
    Check((rights & (0x0020 | 0x0008)) == 0, "No VM_WRITE or VM_OPERATION rights");
    Type layout = program.GetType("RecoilProbe.Layout", true);
-   Check((int)layout.GetField("TargetBuild", Static).GetRawConstantValue() == 14190, "Target build 14190");
+   Check((int)layout.GetField("TargetBuild", Static).GetRawConstantValue() == 14202, "Target build 14202");
 
    Type readType = program.GetType("RecoilProbe.ReadMemory", true);
    byte[] expected = Encoding.UTF8.GetBytes("Readonly native interop check");
@@ -66,27 +77,33 @@ internal static class SmokeChecks {
    Application.SetCompatibleTextRenderingDefault(false);
    Type mainType = program.GetType("RecoilProbe.MainForm", true);
    using (Form form = (Form)Activator.CreateInstance(mainType, true)) {
-    Check(form.ClientSize == new Size(540, 360), "Compact 540 by 360 interface");
-    Check(form.BackColor == Color.FromArgb(18, 18, 20), "Dark theme");
-    Check(!form.MaximizeBox && form.FormBorderStyle == FormBorderStyle.FixedSingle, "Fixed compact window");
-    TextBox sensitivity = (TextBox)mainType.GetField("sensitivity", Member).GetValue(form);
-    Check(sensitivity.ReadOnly && sensitivity.Text == "AUTO", "Sensitivity is automatic and cannot be manually annotated");
-    TextBox weapon = (TextBox)mainType.GetField("weapon", Member).GetValue(form);
-    Check(weapon.ReadOnly, "Weapon field is automatic");
-    Button record = (Button)mainType.GetField("record", Member).GetValue(form);
-    Check(record.Text.Contains("F8")&&record.Text.Contains("ESTRAI"), "Main F8 action extracts without starting a recorder");
-    ComboBox format=(ComboBox)mainType.GetField("format",Member).GetValue(form);
-    Check(format.Enabled&&format.Items.Count==2&&format.Items[0].ToString()=="AMC"&&format.Items[1].ToString()=="XML Razer",
-     "Main offers an exclusive AMC or XML Razer output choice");
-    format.SelectedIndex=1;
-    Check(record.Text=="ESTRAI XML · F8","Choosing XML updates the main F8 extraction action");
-    format.SelectedIndex=0;
-    Check(record.Text=="ESTRAI AMC · F8","Choosing AMC restores the AMC extraction action");
-    format.SelectedIndex=1;
-    Button report=(Button)mainType.GetField("report",Member).GetValue(form);
-    Check(report.Text=="REPORT" && report.Right<=form.ClientSize.Width,"Startup diagnostic button fits the compact window");
     form.Show();
     Application.DoEvents();
+    Check(form.ClientSize == new Size(580, 436), "Compact 580 by 436 interface");
+    Check(form.BackColor == Color.FromArgb(25, 27, 32), "Dark theme");
+    Check(!form.MaximizeBox && form.FormBorderStyle == FormBorderStyle.None, "Borderless fixed window");
+    Check(!HasEditableInput(form), "Extractor detects weapon and sensitivity automatically without manual inputs");
+    Button primary = Field<Button>(form, "primary");
+    Check(primary.Visible && primary.Text == "Extract" && Property<string>(primary, "Shortcut") == "F8",
+     "Main F8 action extracts without starting a recorder");
+    Button amc = Field<Button>(form, "amcChoice"), xml = Field<Button>(form, "xmlChoice");
+    Check(amc.Visible && xml.Visible && amc.Enabled && xml.Enabled && amc.Text.Contains("AMC") &&
+     xml.Text.Contains("XML") && Property<bool>(amc, "Chosen") != Property<bool>(xml, "Chosen"),
+     "Main offers an exclusive AMC or XML Razer output choice");
+    xml.PerformClick();
+    Check(Property<object>(form, "SelectedFormat").ToString() == "XmlRazer" &&
+     Property<bool>(xml, "Chosen") && !Property<bool>(amc, "Chosen") && primary.Text == "Extract",
+     "Choosing XML switches the extractor output to Razer XML");
+    amc.PerformClick();
+    Check(Property<object>(form, "SelectedFormat").ToString() == "Amc" &&
+     Property<bool>(amc, "Chosen") && !Property<bool>(xml, "Chosen") && primary.Text == "Extract",
+     "Choosing AMC restores the AMC extraction action");
+    xml.PerformClick();
+    Button report = Field<Button>(form, "report");
+    Check(report.Visible && report.Enabled && report.Text == "Report" && form.ClientRectangle.Contains(report.Bounds),
+     "Startup diagnostic button fits the compact window");
+    foreach(Control child in form.Controls)
+     if(!form.ClientRectangle.Contains(child.Bounds))throw new Exception("Control outside extractor: " + child.Name);
     form.Refresh();
     Application.DoEvents();
     using (Bitmap bitmap = new Bitmap(form.Width, form.Height)) {
@@ -159,6 +176,9 @@ internal static class SmokeChecks {
     Check(rows[2].Contains(",-1.25,2.5,0,"), "Angle signs and decimals are preserved");
     Dictionary<string, object> metadata = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(json));
     Check(Convert.ToInt32(metadata["observed_build"]) == 14188, "JSON records observed build");
+    Check((string)metadata["tool"] == "RecoilLabs 0.3.9" && Convert.ToInt32(metadata["target_build"]) == 14202 &&
+     (string)metadata["source_commit"] == (string)layout.GetField("SourceCommit", Static).GetRawConstantValue(),
+     "Recorder identifies the app, schema and target build independently of the observed build");
     Check((bool)metadata["no_game_memory_writes"] && (bool)metadata["no_mouse_injection"], "JSON records read-only behavior");
     Check((string)metadata["weapon_detected"]=="AK47" && Convert.ToInt32(metadata["weapon_definition_index"])==7,
      "JSON records weapon identity from samples");

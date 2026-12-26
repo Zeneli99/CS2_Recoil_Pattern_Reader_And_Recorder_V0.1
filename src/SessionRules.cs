@@ -27,19 +27,19 @@ namespace RecoilProbe {
    long name=BitConverter.ToInt64(node,Layout.DesignerName);
    if(!HasDesigner(memory,name))return null;
    long proxy=BitConverter.ToInt64(node,0);
-   if(memory.NamedPointer(proxy+Layout.EntityIdentity,"Identita' delle regole")!=identity)
-    throw new InvalidOperationException("Identita' cs_gamerules non coerente. Ripeti la prova.");
+   if(memory.NamedPointer(proxy+Layout.EntityIdentity,"Rules identity")!=identity)
+    throw new InvalidOperationException("Inconsistent cs_gamerules identity. Try again.");
    SessionRulesReference result=new SessionRulesReference {Proxy=proxy,Identity=identity,
     namePointer=name,reference=Reference(node),
-    Rules=memory.NamedPointer(proxy+Layout.GameRulesProxy,"Regole della sessione (cs_gamerules)")};
+    Rules=memory.NamedPointer(proxy+Layout.GameRulesProxy,"Session rules (cs_gamerules)")};
    result.Validate(memory);
    return result;
   }
   internal static SessionRulesReference Read(ReadMemory memory,long pawn) {
-   long root=memory.NamedPointer(pawn+Layout.EntityIdentity,"Identita' del giocatore locale");
+   long root=memory.NamedPointer(pawn+Layout.EntityIdentity,"Local player identity");
    byte[] first=Node(memory,root);
    if(BitConverter.ToInt64(first,0)!=pawn)
-    throw new InvalidOperationException("Identita' del giocatore locale non coerente.");
+    throw new InvalidOperationException("Inconsistent local player identity.");
    SessionRulesReference found=Match(memory,root,first);
    HashSet<long> visited=new HashSet<long>();visited.Add(root);
    Stopwatch duration=Stopwatch.StartNew();
@@ -49,26 +49,26 @@ namespace RecoilProbe {
     long previous=root,current=BitConverter.ToInt64(first,next);
     while(current!=0&&!visited.Contains(current)) {
      if(visited.Count>=IdentityReader.MaximumEntityLookup||duration.ElapsedMilliseconds>2000)
-      throw new InvalidOperationException("Ricerca cs_gamerules interrotta: elenco entita' non stabile.");
+      throw new InvalidOperationException("The entity list is unstable. The cs_gamerules search stopped.");
      visited.Add(current);byte[] node=Node(memory,current);
      if(BitConverter.ToInt64(node,opposite)!=previous)
-      throw new InvalidOperationException("Elenco entita' cambiato durante la ricerca cs_gamerules. Riprova.");
+      throw new InvalidOperationException("The entity list changed during the cs_gamerules search. Try again.");
      SessionRulesReference candidate=Match(memory,current,node);
      if(candidate!=null) {
-      if(found!=null)throw new InvalidOperationException("Piu' entita' cs_gamerules: regole della sessione ambigue.");
+      if(found!=null)throw new InvalidOperationException("Multiple cs_gamerules entities found. Session rules are ambiguous.");
       found=candidate;
      }
      previous=current;current=BitConverter.ToInt64(node,next);
     }
     if(current!=0&&current!=root)
-     throw new InvalidOperationException("Ciclo non valido nell'elenco cs_gamerules. Ripeti la prova.");
+     throw new InvalidOperationException("Invalid cycle in the cs_gamerules list. Try again.");
     if(current==root)break; // A complete circular list has already covered both directions.
    }
    if(found==null)
-    throw new InvalidOperationException("Entita' cs_gamerules non trovata. Apri una mappa di pratica locale e riprova.");
-   if(memory.NamedPointer(pawn+Layout.EntityIdentity,"Identita' del giocatore locale")!=root||
+    throw new InvalidOperationException("Could not find cs_gamerules. Open a local practice map and try again.");
+   if(memory.NamedPointer(pawn+Layout.EntityIdentity,"Local player identity")!=root||
     BitConverter.ToInt64(Node(memory,root),0)!=pawn)
-    throw new InvalidOperationException("Mappa cambiata durante la ricerca cs_gamerules. Riprova.");
+    throw new InvalidOperationException("The map changed during the cs_gamerules search. Try again.");
    found.Validate(memory);
    return found;
   }
@@ -76,9 +76,9 @@ namespace RecoilProbe {
    byte[] node=Node(memory,Identity);
    if(BitConverter.ToInt64(node,0)!=Proxy||Reference(node)!=reference||
     BitConverter.ToInt64(node,Layout.DesignerName)!=namePointer||!HasDesigner(memory,namePointer)||
-    memory.NamedPointer(Proxy+Layout.EntityIdentity,"Identita' delle regole")!=Identity||
-    memory.NamedPointer(Proxy+Layout.GameRulesProxy,"Regole della sessione (cs_gamerules)")!=Rules)
-    throw new InvalidOperationException("Regole della sessione cambiate o identita' non valida. Ripeti la prova.");
+    memory.NamedPointer(Proxy+Layout.EntityIdentity,"Rules identity")!=Identity||
+    memory.NamedPointer(Proxy+Layout.GameRulesProxy,"Session rules (cs_gamerules)")!=Rules)
+    throw new InvalidOperationException("Session rules changed or the identity is invalid. Try again.");
   }
  }
 }

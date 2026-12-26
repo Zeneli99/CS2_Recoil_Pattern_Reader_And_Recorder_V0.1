@@ -35,24 +35,24 @@ namespace RecoilProbe {
     try {
      GameIdentity initial=game.ReadIdentity();identity(initial);
      if(expectedAmc!=null)AmcExecutionCheck.ValidateIdentity(expectedAmc,initial);
-     status(initial.WeaponName+" · sens "+initial.Sensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+
-      (expectedAmc==null?" · LETTURA RECOIL INTERNO: torna al gioco e spara da fermo.":" · PROVA AMC: esegui la macro in Bloody con il mouse fermo."));
+     status(initial.WeaponName+" · sensitivity "+initial.Sensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+
+      (expectedAmc==null?" · Return to CS2 and fire while stationary.":" · Run the AMC in Bloody. Keep the mouse still."));
      List<Sample> samples=new List<Sample>();Sample baseline=null;
      double pressTime=0;int stableReads=0,attempts=0;
-     string reason="Rilascio del pulsante sinistro";bool settingsChanged=false;
+     string reason="Left mouse button released";bool settingsChanged=false;
      while(!StopRequested) {
       if(!game.Foreground){baseline=null;stableReads=0;Thread.Sleep(10);continue;}
       game.VerifySession();Sample s=game.Read();
       if(s.left_down) {
        if(baseline==null || stableReads<10)
-        throw new InvalidOperationException("Attendi un secondo con il sinistro rilasciato prima di sparare.");
+        throw new InvalidOperationException("Release the left button and wait one second before firing.");
        if(baseline.shots_fired!=0)
-        throw new InvalidOperationException("Recoil non azzerato. Attendi e premi F8 di nuovo.");
+        throw new InvalidOperationException("Recoil has not reset. Wait and press F8 again.");
        if(baseline.identity.WeaponHandle!=s.identity.WeaponHandle ||
         Math.Abs(baseline.identity.Sensitivity-s.identity.Sensitivity)>0.000001)
-        throw new InvalidOperationException("Arma o sensibilita' cambiate durante l'inizio dello spray.");
+        throw new InvalidOperationException("The weapon or sensitivity changed at the start of the spray.");
        if(s.identity.Scoped)
-        throw new InvalidOperationException("Per questa conversione registra senza zoom/ADS.");
+        throw new InvalidOperationException("Record without zoom or ADS for this conversion.");
        if(expectedAmc!=null)AmcExecutionCheck.ValidateIdentity(expectedAmc,s.identity);
        pressTime=s.observed_ms;samples.Add(baseline);samples.Add(s);identity(s.identity);break;
       }
@@ -61,27 +61,27 @@ namespace RecoilProbe {
       Thread.Sleep(1);
      }
      if(samples.Count==0)return null;
-     status("REGISTRAZIONE · "+baseline.identity.WeaponName+" · rilascia il sinistro o premi F8.");
+     status("Recording · "+baseline.identity.WeaponName+" · Release the left button or press F8.");
      while(true) {
-      if(StopRequested){reason="Interruzione F8";break;}
+      if(StopRequested){reason="Stopped with F8";break;}
       try {
-       if(!game.Foreground){reason="Finestra CS2 non attiva";break;}
+       if(!game.Foreground){reason="CS2 lost focus";break;}
        game.VerifySession();Sample s=game.Read();
        if(s.identity.WeaponHandle!=baseline.identity.WeaponHandle ||
         s.identity.ItemDefinitionIndex!=baseline.identity.ItemDefinitionIndex ||
         s.weapon_hash!=baseline.weapon_hash) {
-        reason="Arma cambiata";settingsChanged=true;break;
+        reason="Weapon changed";settingsChanged=true;break;
        }
        if(Math.Abs(s.identity.Sensitivity-baseline.identity.Sensitivity)>0.000001 || s.identity.Scoped) {
-        reason="Sensibilita' o zoom cambiati";settingsChanged=true;break;
+        reason="Sensitivity or zoom changed";settingsChanged=true;break;
        }
        samples.Add(s);if(!s.left_down)break;
        if(s.observed_ms-pressTime>=20000 || samples.Count>=30000) {
-        reason="Limite registrazione 20 secondi";break;
+        reason="20-second recording limit reached";break;
        }
       } catch(Exception ex){
-       Diagnostics.Record(ex,"Lettura durante la registrazione",game.Memory.PointerTrace);
-       reason="Lettura interrotta: "+ex.Message;break;
+       Diagnostics.Record(ex,"Reading during recording",game.Memory.PointerTrace);
+       reason="Reading stopped: "+ex.Message;break;
       }
       Thread.Sleep(1);
      }
@@ -93,7 +93,7 @@ namespace RecoilProbe {
   internal CaptureResult Save(Game game,List<Sample> samples,string reason,bool settingsChanged) {
    Directory.CreateDirectory(directory);
    GameIdentity info=samples[0].identity;
-   if(info==null)throw new InvalidOperationException("Arma e sensibilita' automatiche mancanti.");
+   if(info==null)throw new InvalidOperationException("Automatic weapon and sensitivity data are missing.");
    string name=info.WeaponName+"_"+DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff",CultureInfo.InvariantCulture)+
     "_"+Guid.NewGuid().ToString("N").Substring(0,8);
    CaptureResult result=Analyze(samples,reason);
@@ -101,7 +101,7 @@ namespace RecoilProbe {
    result.MetadataPath=Path.Combine(directory,name+".json");
    RecordingIO.WriteCsv(result.CsvPath,samples);
    Dictionary<string,object> meta=new Dictionary<string,object>();
-   meta["tool"]="CS2 Recoil Probe 0.2.5";meta["source_commit"]=Layout.SourceCommit;
+   meta["tool"]="RecoilLabs 0.3.9";meta["source_commit"]=Layout.SourceCommit;
    meta["target_build"]=Layout.TargetBuild;meta["observed_build"]=game.Build;
    meta["client_file_version"]=game.ClientVersion;meta["engine_file_version"]=game.EngineVersion;
    meta["weapon_detected"]=info.WeaponName;meta["weapon_definition_index"]=info.ItemDefinitionIndex;
@@ -124,8 +124,8 @@ namespace RecoilProbe {
    meta["result"]=result;
    if(expectedAmc!=null) {
     try {
-     if(settingsChanged||!(reason=="Rilascio del pulsante sinistro"||reason=="Interruzione F8"))
-      throw new InvalidOperationException("Prova interrotta: dati grezzi conservati.");
+     if(settingsChanged||!(reason=="Left mouse button released"||reason=="Stopped with F8"))
+      throw new InvalidOperationException("Test interrupted. Raw data saved.");
      ExecutionCheckResult execution=AmcExecutionCheck.Analyze(samples,expectedAmc,info.Sensitivity,reason);
      result.ExecutionReportPath=Path.Combine(directory,name+".execution.json");
      RecordingIO.WriteJson(result.ExecutionReportPath,execution);
@@ -134,8 +134,8 @@ namespace RecoilProbe {
    }
    if(autoAmc) {
     try {
-     if(settingsChanged || !(reason=="Rilascio del pulsante sinistro" || reason=="Interruzione F8"))
-      throw new InvalidOperationException("Spray interrotto: dati grezzi conservati; AMC automatico non creato.");
+     if(settingsChanged || !(reason=="Left mouse button released" || reason=="Stopped with F8"))
+      throw new InvalidOperationException("Spray interrupted. Raw data saved. No macro was generated.");
      RecordingData data=RecordingData.FromSamples(samples,meta);data.SourcePath=result.CsvPath;
      string amcPath=Path.Combine(directory,"AMC",name+"_SENS_"+
       info.Sensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+".amc");
@@ -148,7 +148,7 @@ namespace RecoilProbe {
    return result;
   }
   internal static CaptureResult Analyze(List<Sample> samples,string reason) {
-   if(samples.Count==0)throw new InvalidOperationException("Nessun campione.");
+   if(samples.Count==0)throw new InvalidOperationException("No samples recorded.");
    CaptureResult result=new CaptureResult {Samples=samples.Count,Reason=reason};
    List<double> gaps=new List<double>();int highWater=samples[0].shots_fired;
    foreach(Sample s in samples) {

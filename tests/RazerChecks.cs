@@ -140,21 +140,27 @@ internal static class RazerChecks {
    OutputFolders.Xml(Path.Combine(root,"XML","macro.xml"))==Path.Combine(root,"XML","macro.xml"),
    "AMC and XML folders are siblings; selecting either does not nest folders again");
   Environment.SetEnvironmentVariable("CS2_PROBE_TEST_MODE","1");
-  using(RecorderForm form=new RecorderForm()) {
-   System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
-   System.Windows.Forms.CheckBox amcBox=(System.Windows.Forms.CheckBox)typeof(RecorderForm).GetField("autoAmc",flags).GetValue(form);
-   System.Windows.Forms.ComboBox choice=(System.Windows.Forms.ComboBox)typeof(RecorderForm).GetField("format",flags).GetValue(form);
-   check(amcBox.Checked&&choice.Enabled&&choice.Items.Count==2,"Recorder offers the same exclusive AMC/XML choice");
-   amcBox.Checked=false;check(!choice.Enabled,"Recorder format is disabled when macro generation is off");
-   amcBox.Checked=true;
-   typeof(RecorderForm).GetMethod("SetExecutionTest",flags).Invoke(form,new object[] {AmcInput.Load(smooth)});
-   check(!amcBox.Enabled&&!choice.Enabled,"AMC execution diagnostic mode disables generation and format selection");
-   typeof(RecorderForm).GetMethod("SetExecutionTest",flags).Invoke(form,new object[] {null});
-   check(amcBox.Enabled&&choice.Enabled,"Leaving diagnostic mode restores format selection");
-   form.Show();System.Windows.Forms.Application.DoEvents();form.Refresh();
-   bool bounds=true;
-   foreach(System.Windows.Forms.Control child in form.Controls)bounds&=child.Left>=0&&child.Top>=0&&child.Right<=540&&child.Bottom<=360;
-   check(bounds,"Recorder XML option fits the existing compact 540x360 window");
+  using(MainForm form=new MainForm()) {
+   form.Show();form.Navigate(1);System.Windows.Forms.Application.DoEvents();
+   check(form.generate.Chosen&&form.amcChoice.Visible&&form.xmlChoice.Visible&&
+    form.amcChoice.Enabled&&form.xmlChoice.Enabled&&form.amcChoice.Chosen!=form.xmlChoice.Chosen,
+    "Recorder offers the same exclusive AMC/XML choice");
+   form.generate.PerformClick();
+   check(!form.generate.Chosen&&!form.amcChoice.Enabled&&!form.xmlChoice.Enabled,
+    "Recorder formats are disabled when macro generation is off");
+   form.generate.PerformClick();
+   check(form.generate.Chosen&&form.amcChoice.Enabled&&form.xmlChoice.Enabled,
+    "Recorder restores both formats when macro generation is enabled");
+   form.SetExecutionTest(AmcInput.Load(smooth));
+   check(!form.generate.Enabled&&!form.amcChoice.Enabled&&!form.xmlChoice.Enabled,
+    "AMC execution diagnostic mode disables generation and format selection");
+   form.SetExecutionTest(null);
+   check(form.generate.Enabled&&form.amcChoice.Enabled&&form.xmlChoice.Enabled,
+    "Leaving diagnostic mode restores format selection");
+   form.Refresh();System.Windows.Forms.Application.DoEvents();
+   bool bounds=form.ClientSize==new System.Drawing.Size(580,436);
+   foreach(System.Windows.Forms.Control child in form.Controls)bounds&=form.ClientRectangle.Contains(child.Bounds);
+   check(bounds,"Recorder XML option fits the compact 580x436 window");
    using(System.Drawing.Bitmap bitmap=new System.Drawing.Bitmap(form.Width,form.Height)) {
     form.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,form.Width,form.Height));bitmap.Save(Path.Combine(output,"UI_RECORDER.png"));
    }

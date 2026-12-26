@@ -34,13 +34,13 @@ namespace RecoilProbe {
    double d=(a-b)%360;if(d>180)d-=360;if(d< -180)d+=360;return d;
   }
   internal static void ValidateIdentity(AmcInput amc,GameIdentity identity) {
-   if(amc==null||identity==null)throw new InvalidOperationException("AMC o identita' mancanti.");
+   if(amc==null||identity==null)throw new InvalidOperationException("Missing AMC file or weapon details.");
    if(amc.WeaponName!=identity.WeaponName)
-    throw new InvalidOperationException("Per il test equipaggia "+amc.WeaponName+".");
+    throw new InvalidOperationException("Equip this weapon for the test: "+amc.WeaponName+".");
    if(Math.Abs(amc.Sensitivity-identity.Sensitivity)>Math.Max(0.000005,amc.Sensitivity*0.000005))
-    throw new InvalidOperationException("Per il test usa la sensibilita' dell'AMC: "+
+    throw new InvalidOperationException("Set the game sensitivity to match the AMC file: "+
      amc.Sensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+".");
-   if(identity.Scoped)throw new InvalidOperationException("Esegui il test senza zoom/ADS.");
+   if(identity.Scoped)throw new InvalidOperationException("Run the test without zoom or ADS.");
   }
   private static Fit Evaluate(List<Actual> actual,List<MouseAnchor> anchors,double lag,double duration) {
    if(duration<0.75||duration>1.50||lag< -100||lag>250)return null;
@@ -78,19 +78,19 @@ namespace RecoilProbe {
   internal static ExecutionCheckResult Analyze(List<Sample> samples,AmcInput amc,
    double sensitivity,string reason) {
    if(samples==null||samples.Count<20||amc==null||amc.Anchors.Count<3)
-    throw new InvalidOperationException("Dati insufficienti per misurare l'esecuzione AMC.");
+    throw new InvalidOperationException("Insufficient data to measure AMC execution.");
    if(!IdentityReader.ValidSensitivity(sensitivity))
-    throw new InvalidOperationException("Sensibilita' della prova non valida.");
+    throw new InvalidOperationException("Invalid test sensitivity.");
    Sample baseline=null;
    foreach(Sample s in samples)
     if(s.observed_ms<0&&!s.left_down)baseline=s;
    if(baseline==null||baseline.eye_angle==null)
-    throw new InvalidOperationException("Baseline precedente al click assente.");
+    throw new InvalidOperationException("No baseline was recorded before the click.");
    baseline.eye_angle.Validate(1000);
    bool inputComplete=baseline.input_angle!=null;
    double inputRange=0,eyeRange=0;
    foreach(Sample sample in samples) {
-    if(sample.eye_angle==null)throw new InvalidOperationException("Angoli visuale assenti nella prova.");
+    if(sample.eye_angle==null)throw new InvalidOperationException("The test is missing view angles.");
     sample.eye_angle.Validate(1000);
     eyeRange=Math.Max(eyeRange,Math.Sqrt(Math.Pow(Delta(sample.eye_angle.pitch,baseline.eye_angle.pitch),2)+
      Math.Pow(Delta(sample.eye_angle.yaw,baseline.eye_angle.yaw),2)));
@@ -109,7 +109,7 @@ namespace RecoilProbe {
    for(int i=0;i<samples.Count;i++) {
     Sample s=samples[i];
     if(Double.IsNaN(s.observed_ms)||Double.IsInfinity(s.observed_ms)||s.observed_ms<previousTime)
-     throw new InvalidOperationException("Tempi della prova non ordinati o non validi.");
+     throw new InvalidOperationException("Invalid or unordered test timestamps.");
     if(i>0)gaps.Add(s.observed_ms-previousTime);previousTime=s.observed_ms;
     if(i%stride!=0&&i!=samples.Count-1)continue;
     Vector measured=useInput?s.input_angle:s.eye_angle;
@@ -118,14 +118,14 @@ namespace RecoilProbe {
      Y=Delta(measured.pitch,baseAngle.pitch)/angularCount};
     movement=Math.Max(movement,Math.Sqrt(a.X*a.X+a.Y*a.Y));actual.Add(a);
    }
-   if(movement<2)throw new InvalidOperationException("Nessun movimento AMC misurato negli angoli input/visuale. Esegui la macro in Bloody durante il test.");
+   if(movement<2)throw new InvalidOperationException("No AMC movement detected in the input or view angles. Run the macro in Bloody during the test.");
    if(actual[actual.Count-1].Time<300)
-    throw new InvalidOperationException("Prova troppo breve. Registra lo spray completo.");
+    throw new InvalidOperationException("Test too short. Record the full spray.");
    Fit best=null;
    for(int d=0;d<=30;d++)
     for(int l= -100;l<=250;l+=10)
      Prefer(ref best,Evaluate(actual,amc.Anchors,l,0.75+d*0.025));
-   if(best==null)throw new InvalidOperationException("Movimento incompatibile con l'AMC selezionato.");
+   if(best==null)throw new InvalidOperationException("The movement is inconsistent with the selected AMC file.");
    Refine(actual,amc.Anchors,ref best,10,2,0.025,0.005);
    Refine(actual,amc.Anchors,ref best,2,0.5,0.005,0.001);
    MouseAnchor last=amc.Anchors[amc.Anchors.Count-1];
@@ -146,10 +146,10 @@ namespace RecoilProbe {
    }
    gaps.Sort();int middle=gaps.Count/2;
    result.MedianObservationGapMs=gaps.Count%2==0?(gaps[middle-1]+gaps[middle])/2:gaps[middle];
-   result.Conclusion=!result.CompleteTimelineObserved?"Prova interrotta prima dell'ultima parte della macro.":
-    result.SearchBoundaryReached?"Stima al limite della ricerca; scarto troppo grande o macro diversa.":
-    result.RootMeanSquareErrorCounts>3?"Esecuzione non descritta bene da un ritardo e una durata costanti. Controllare macro selezionata e mouse fermo.":
-    "Allineamento dell'esecuzione stimato. Il report non verifica la direzione reale dei proiettili.";
+   result.Conclusion=!result.CompleteTimelineObserved?"The test stopped before the end of the macro.":
+    result.SearchBoundaryReached?"The estimate reached the search limit. The difference is too large or the wrong macro was selected.":
+    result.RootMeanSquareErrorCounts>3?"A constant delay and duration do not explain this run. Check the selected macro and keep the mouse still.":
+    "Execution alignment estimated. This report does not verify actual bullet direction.";
    int index=0,x=0,y=0;double nextTrace=Double.NegativeInfinity;
    foreach(Actual a in actual) {
     while(index<amc.Anchors.Count&&best.Lag+best.Duration*amc.Anchors[index].Time<=a.Time) {

@@ -19,16 +19,16 @@ namespace RecoilProbe {
    data.ResolveMetadata(); return data;
   }
   internal void ResolveMetadata() {
-   if (Samples.Count == 0) throw new InvalidOperationException("Registrazione vuota.");
+   if (Samples.Count == 0) throw new InvalidOperationException("Empty recording.");
    GameIdentity first = null;
    foreach (Sample s in Samples) if (s.identity != null) {
     if (first == null) first = s.identity;
     else if (s.identity.WeaponHandle != first.WeaponHandle ||
      s.identity.ItemDefinitionIndex != first.ItemDefinitionIndex)
-     throw new InvalidOperationException("Il file contiene un cambio d'arma.");
+     throw new InvalidOperationException("The weapon changed during this recording.");
     else if (Math.Abs(s.identity.Sensitivity - first.Sensitivity) > 0.000001)
-     throw new InvalidOperationException("La sensibilita' e' cambiata durante la registrazione.");
-    if (s.identity.Scoped) throw new InvalidOperationException("Registrazione con zoom/ADS: ripeti senza mirino.");
+     throw new InvalidOperationException("The sensitivity changed during this recording.");
+    if (s.identity.Scoped) throw new InvalidOperationException("Zoom or ADS detected. Record again without zoom.");
    }
    object value;
    if (first != null) {
@@ -41,7 +41,7 @@ namespace RecoilProbe {
      Sensitivity = Convert.ToDouble(value, CultureInfo.InvariantCulture);
     else if (Metadata.TryGetValue("sensitivity_user_supplied", out value))
      Sensitivity = Convert.ToDouble(value, CultureInfo.InvariantCulture);
-    else throw new InvalidOperationException("Sensibilita' assente: conserva il JSON insieme al CSV.");
+    else throw new InvalidOperationException("Missing sensitivity. Keep the JSON file with the CSV file.");
     if (Metadata.TryGetValue("weapon_definition_index", out value)) {
      WeaponDefinitionIndex = Convert.ToInt32(value, CultureInfo.InvariantCulture);
      WeaponName = WeaponCatalog.Name(WeaponDefinitionIndex);
@@ -49,21 +49,21 @@ namespace RecoilProbe {
      WeaponName = Convert.ToString(value, CultureInfo.InvariantCulture);
     else if (Metadata.TryGetValue("weapon_detected", out value))
      WeaponName = Convert.ToString(value, CultureInfo.InvariantCulture);
-    else throw new InvalidOperationException("Nome dell'arma assente nel JSON.");
+    else throw new InvalidOperationException("The JSON file is missing the weapon name.");
    }
    if (first != null) {
     if (Metadata.TryGetValue("sensitivity_detected", out value) &&
      Math.Abs(Convert.ToDouble(value, CultureInfo.InvariantCulture)-Sensitivity)>0.000001)
-     throw new InvalidOperationException("Sensibilita' discordante fra CSV e JSON.");
+     throw new InvalidOperationException("Sensitivity values in the CSV and JSON files do not match.");
     if (Metadata.TryGetValue("weapon_definition_index", out value) &&
      Convert.ToInt32(value, CultureInfo.InvariantCulture)!=WeaponDefinitionIndex)
-     throw new InvalidOperationException("Arma discordante fra CSV e JSON.");
+     throw new InvalidOperationException("Weapon names in the CSV and JSON files do not match.");
    }
    if (!IdentityReader.ValidSensitivity(Sensitivity))
-    throw new InvalidOperationException("Sensibilita' del file non valida.");
-   if (String.IsNullOrWhiteSpace(WeaponName)) throw new InvalidOperationException("Nome dell'arma assente.");
+    throw new InvalidOperationException("Invalid sensitivity in the file.");
+   if (String.IsNullOrWhiteSpace(WeaponName)) throw new InvalidOperationException("Missing weapon name.");
    if (Metadata.TryGetValue("capture_settings_changed", out value) && Convert.ToBoolean(value))
-    throw new InvalidOperationException("Registrazione interrotta per cambio arma/sensibilita': ripeti lo spray.");
+    throw new InvalidOperationException("The weapon or sensitivity changed during recording. Repeat the spray.");
   }
  }
  internal static class RecordingIO {
@@ -82,37 +82,37 @@ namespace RecoilProbe {
      foreach (ZipArchiveEntry entry in zip.Entries)
       if (entry.FullName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) {
        if (selected != null)
-        throw new InvalidOperationException("Lo ZIP contiene piu' registrazioni. Scegli un solo CSV con il suo JSON.");
+        throw new InvalidOperationException("The ZIP contains multiple recordings. Select one CSV file and its matching JSON file.");
        selected = entry;
       }
-     if (selected == null) throw new InvalidOperationException("Nessun CSV di registrazione nello ZIP.");
+     if (selected == null) throw new InvalidOperationException("No recording CSV found in the ZIP file.");
      string jsonName = selected.FullName.Substring(0, selected.FullName.Length - 4) + ".json";
      ZipArchiveEntry companion = null;
      foreach (ZipArchiveEntry entry in zip.Entries)
       if (String.Equals(entry.FullName, jsonName, StringComparison.OrdinalIgnoreCase)) {
-       if (companion != null) throw new InvalidOperationException("JSON duplicato nello ZIP.");
+       if (companion != null) throw new InvalidOperationException("Duplicate JSON file in the ZIP archive.");
        companion = entry;
       }
-     if (companion == null) throw new InvalidOperationException("Il JSON associato al CSV manca nello ZIP.");
+     if (companion == null) throw new InvalidOperationException("The ZIP is missing the matching JSON file for the CSV recording.");
      csv = ReadEntry(selected, MaxBytes); json = ReadEntry(companion, 1024 * 1024);
     }
    } else if (extension == ".csv" || extension == ".json") {
     string csvPath = Path.ChangeExtension(path, ".csv"), jsonPath = Path.ChangeExtension(path, ".json");
     if (!File.Exists(csvPath) || !File.Exists(jsonPath))
-     throw new InvalidOperationException("Servono il CSV e il JSON con lo stesso nome nella stessa cartella.");
+     throw new InvalidOperationException("Keep the CSV and JSON files in the same folder with matching names.");
     if (new FileInfo(csvPath).Length > MaxBytes || new FileInfo(jsonPath).Length > 1024 * 1024)
-     throw new InvalidOperationException("Registrazione troppo grande.");
+     throw new InvalidOperationException("The recording is too large.");
     csv = File.ReadAllText(csvPath); json = File.ReadAllText(jsonPath);
-   } else throw new InvalidOperationException("Scegli una registrazione ZIP, CSV oppure JSON.");
+   } else throw new InvalidOperationException("Select a ZIP, CSV or JSON recording.");
    RecordingData result = Parse(csv, json); result.SourcePath = path; return result;
   }
   private static string ReadEntry(ZipArchiveEntry entry, int limit) {
-   if (entry.Length > limit) throw new InvalidOperationException("File nello ZIP troppo grande.");
+   if (entry.Length > limit) throw new InvalidOperationException("A file in the ZIP archive is too large.");
    using (Stream stream = entry.Open())
    using (MemoryStream copy = new MemoryStream()) {
     byte[] buffer = new byte[8192]; int count;
     while ((count = stream.Read(buffer, 0, buffer.Length)) > 0) {
-     if (copy.Length + count > limit) throw new InvalidOperationException("Limite ZIP superato.");
+     if (copy.Length + count > limit) throw new InvalidOperationException("ZIP size limit exceeded.");
      copy.Write(buffer, 0, count);
     }
     copy.Position = 0;
@@ -123,31 +123,31 @@ namespace RecoilProbe {
   internal static RecordingData Parse(string csv, string json) {
    RecordingData result = new RecordingData();
    result.Metadata = Serializer().Deserialize<Dictionary<string,object>>(json);
-   if (result.Metadata == null) throw new InvalidOperationException("JSON non valido.");
+   if (result.Metadata == null) throw new InvalidOperationException("Invalid JSON.");
    using (StringReader reader = new StringReader(csv)) {
     string header = reader.ReadLine();
-    if (header == null) throw new InvalidOperationException("CSV vuoto.");
+    if (header == null) throw new InvalidOperationException("Empty CSV file.");
     string[] names = header.TrimStart('\uFEFF').Split(',');
     Dictionary<string,int> columns = new Dictionary<string,int>(StringComparer.Ordinal);
     for (int i=0;i<names.Length;i++) {
-     if (columns.ContainsKey(names[i])) throw new InvalidOperationException("Colonna CSV duplicata.");
+     if (columns.ContainsKey(names[i])) throw new InvalidOperationException("Duplicate CSV column.");
      columns.Add(names[i], i);
     }
     foreach (string key in new string[] {"observed_ms","shots_fired","predictable_tick",
      "predictable_tick_fraction","predictable_pitch","predictable_yaw","left_down"})
-     if (!columns.ContainsKey(key)) throw new InvalidOperationException("Colonna CSV assente: " + key);
+     if (!columns.ContainsKey(key)) throw new InvalidOperationException("Missing CSV column: " + key);
     bool identityColumns = columns.ContainsKey("weapon_definition_index") &&
      columns.ContainsKey("weapon_handle") && columns.ContainsKey("game_sensitivity") &&
      columns.ContainsKey("is_scoped");
     string line; double previousTime = Double.NegativeInfinity;
     while ((line = reader.ReadLine()) != null) {
      if (String.IsNullOrWhiteSpace(line)) continue;
-     if (result.Samples.Count >= 30000) throw new InvalidOperationException("Troppi campioni nel CSV.");
+     if (result.Samples.Count >= 30000) throw new InvalidOperationException("Too many samples in the CSV file.");
      string[] row = line.Split(',');
-     if (row.Length != names.Length) throw new InvalidOperationException("Numero campi CSV non valido.");
+     if (row.Length != names.Length) throw new InvalidOperationException("Invalid field count in the CSV file.");
      Sample s = new Sample();
      s.observed_ms = Number(row, columns, "observed_ms", 0);
-     if (s.observed_ms < previousTime) throw new InvalidOperationException("Tempi CSV non ordinati.");
+     if (s.observed_ms < previousTime) throw new InvalidOperationException("CSV timestamps are out of order.");
      previousTime = s.observed_ms;
      s.read_duration_ms = Number(row, columns, "read_duration_ms", 0);
      s.shots_fired = Integer(row, columns, "shots_fired", 0);
@@ -185,7 +185,7 @@ namespace RecoilProbe {
      if (s.shots_fired < 0 || s.shots_fired > 1000 ||s.weapon_recoil_index<0||
       s.weapon_recoil_index>1000||s.camera_view_punch_tick< -1||
       s.predictable_tick < -1 || s.predictable_tick_fraction < 0 || s.predictable_tick_fraction >= 1)
-      throw new InvalidOperationException("Valori del colpo/tick non plausibili nel CSV.");
+      throw new InvalidOperationException("Unexpected shot or tick values in the CSV file.");
      s.predictable_angle.Validate(180); s.predictable_velocity.Validate(2000);
      s.unpredictable_angle.Validate(180);s.eye_angle.Validate(1000);s.view_angle.Validate(1000);
      s.input_angle.Validate(1000);s.camera_view_punch.Validate(180);
@@ -203,24 +203,24 @@ namespace RecoilProbe {
    double value;
    if (!Double.TryParse(row[index],NumberStyles.Float,Invariant,out value) ||
     Double.IsNaN(value) || Double.IsInfinity(value))
-    throw new InvalidOperationException("Numero CSV non valido: " + key);
+    throw new InvalidOperationException("Invalid CSV number: " + key);
    return value;
   }
   private static int Integer(string[] row, Dictionary<string,int> columns, string key, int fallback) {
    int index,value; if (!columns.TryGetValue(key,out index)) return fallback;
    if (!Int32.TryParse(row[index],NumberStyles.Integer,Invariant,out value))
-    throw new InvalidOperationException("Intero CSV non valido: " + key);
+    throw new InvalidOperationException("Invalid CSV integer: " + key);
    return value;
   }
   private static uint Unsigned(string[] row, Dictionary<string,int> columns, string key, uint fallback) {
    int index; uint value; if (!columns.TryGetValue(key,out index)) return fallback;
    if (!UInt32.TryParse(row[index],NumberStyles.Integer,Invariant,out value))
-    throw new InvalidOperationException("Handle/hash CSV non valido: " + key);
+    throw new InvalidOperationException("Invalid CSV handle or hash: " + key);
    return value;
   }
   private static bool Flag(string[] row, Dictionary<string,int> columns, string key, bool fallback) {
    int index; if (!columns.TryGetValue(key,out index)) return fallback;
-   if (row[index]!="0" && row[index]!="1") throw new InvalidOperationException("Flag CSV non valido: "+key);
+   if (row[index]!="0" && row[index]!="1") throw new InvalidOperationException("Invalid CSV flag: "+key);
    return row[index]=="1";
   }
   internal static void WriteCsv(string path, List<Sample> samples) {
@@ -251,7 +251,7 @@ namespace RecoilProbe {
      Add(values,s.camera_view_punch_tick);Add(values,s.camera_view_punch_tick_ratio);
      Add(values,s.weapon_recoil_index);Add(values,s.weapon_recoil_index_float);Add(values,s.weapon_last_shot_time);
      values.Add(s.left_down?"1":"0");values.Add(update?"1":"0");
-     if(s.identity==null)throw new InvalidOperationException("Identita' automatica mancante nel campione.");
+     if(s.identity==null)throw new InvalidOperationException("Missing automatic identity data in the sample.");
      Add(values,s.identity.ItemDefinitionIndex);Add(values,s.identity.WeaponHandle);
      Add(values,s.identity.Sensitivity);Add(values,s.identity.PawnMouseSensitivity);
      Add(values,s.identity.FovSensitivityAdjust);values.Add(s.identity.Scoped?"1":"0");Add(values,s.identity.Ammo);

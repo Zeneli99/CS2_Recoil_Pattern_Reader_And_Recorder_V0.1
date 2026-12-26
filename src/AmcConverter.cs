@@ -34,7 +34,7 @@ namespace RecoilProbe {
    internal int Shot;
    internal void Add(Sample sample) {
     if (Shot != 0 && Shot != sample.shots_fired)
-     throw new InvalidOperationException("Tick recoil associato a numeri di colpo diversi.");
+     throw new InvalidOperationException("A recoil tick matches more than one shot number.");
     Shot = sample.shots_fired; FirstTime = Math.Min(FirstTime,sample.observed_ms);
     string state = sample.predictable_angle.pitch.ToString("R",CultureInfo.InvariantCulture) + "/" +
      sample.predictable_angle.yaw.ToString("R",CultureInfo.InvariantCulture) + "/" +
@@ -51,11 +51,11 @@ namespace RecoilProbe {
    }
   }
   internal static List<RecoilPoint> Points(RecordingData data) {
-   if(data==null || data.Samples.Count<2)throw new InvalidOperationException("Registrazione insufficiente.");
+   if(data==null || data.Samples.Count<2)throw new InvalidOperationException("Insufficient recording data.");
    object captureMode;
    if(data.Metadata.TryGetValue("capture_mode",out captureMode)&&
     System.Convert.ToString(captureMode,CultureInfo.InvariantCulture)=="AMC_EXECUTION_TEST")
-    throw new InvalidOperationException("Questa e' una prova di esecuzione AMC: non convertirla in un nuovo pattern recoil.");
+    throw new InvalidOperationException("This recording is an AMC execution test and cannot be converted into a new recoil pattern.");
    Dictionary<string,Group> groups=new Dictionary<string,Group>();
    uint hash=0; bool sawPress=false; int previousPositive=0;
    Vector eye=null;
@@ -63,25 +63,25 @@ namespace RecoilProbe {
     if(s.left_down && s.observed_ms>=0)sawPress=true;
     if(!sawPress || s.shots_fired<=0) {
      if(sawPress && previousPositive>1 && s.left_down)
-      throw new InvalidOperationException("Contatore colpi azzerato durante lo spray.");
+      throw new InvalidOperationException("The shot counter reset during the spray.");
      continue;
     }
     previousPositive=Math.Max(previousPositive,s.shots_fired);
     if(s.weapon_hash!=0) {
      if(hash==0)hash=s.weapon_hash;
-     else if(hash!=s.weapon_hash)throw new InvalidOperationException("Hash arma cambiato nel file.");
+     else if(hash!=s.weapon_hash)throw new InvalidOperationException("The weapon hash changed during the recording.");
     }
     if(s.unpredictable_angle!=null && (Math.Abs(s.unpredictable_angle.pitch)>0.001 ||
      Math.Abs(s.unpredictable_angle.yaw)>0.001 || Math.Abs(s.unpredictable_angle.roll)>0.001))
-     throw new InvalidOperationException("Aim punch esterno rilevato. Ripeti senza ricevere danni.");
+     throw new InvalidOperationException("External aim punch detected. Record again without taking damage.");
     if(s.eye_angle!=null) {
      if(eye==null)eye=s.eye_angle;
      else if(Math.Abs(DeltaAngle(s.eye_angle.pitch,eye.pitch))>0.02 ||
       Math.Abs(DeltaAngle(s.eye_angle.yaw,eye.yaw))>0.02)
-      throw new InvalidOperationException("Mouse/visuale mossi durante lo spray. Ripeti tenendo fermo il mouse.");
+      throw new InvalidOperationException("The mouse or view moved during the spray. Keep the mouse still and try again.");
     }
     if(s.predictable_tick<=0 || s.predictable_tick_fraction<0 || s.predictable_tick_fraction>=1)
-     throw new InvalidOperationException("Tick recoil non valido.");
+     throw new InvalidOperationException("Invalid recoil tick.");
     string key=s.predictable_tick.ToString(CultureInfo.InvariantCulture)+"/"+
      s.predictable_tick_fraction.ToString("R",CultureInfo.InvariantCulture);
     Group group;
@@ -96,21 +96,21 @@ namespace RecoilProbe {
      PitchVelocity=s.predictable_velocity.pitch,YawVelocity=s.predictable_velocity.yaw,Shot=group.Shot});
    }
    points.Sort(delegate(RecoilPoint a,RecoilPoint b){return a.Tick.CompareTo(b.Tick);});
-   if(points.Count<2)throw new InvalidOperationException("Servono almeno due colpi nello stesso spray.");
-   if(points.Count>1000)throw new InvalidOperationException("Troppi colpi per una singola registrazione.");
+   if(points.Count<2)throw new InvalidOperationException("At least two shots from the same spray are required.");
+   if(points.Count>1000)throw new InvalidOperationException("Too many shots in one recording.");
    if(points[0].Shot!=1 || Math.Abs(points[0].Pitch)>0.02 || Math.Abs(points[0].Yaw)>0.02)
-    throw new InvalidOperationException("Primo colpo o reset recoil mancanti. Ripeti da recoil azzerato.");
+    throw new InvalidOperationException("Missing first shot or recoil reset. Wait for recoil to reset and try again.");
    for(int i=0;i<points.Count;i++) {
     if(points[i].Shot!=i+1)
-     throw new InvalidOperationException("Manca un aggiornamento di colpo. Nessun AMC inventato per colpi non registrati.");
+     throw new InvalidOperationException("A shot update is missing. AMC export stopped to avoid adding unrecorded shots.");
     if(i>0) {
      double delta=(points[i].Tick-points[i-1].Tick)*15.625;
      if(delta<20 || delta>2000)
-      throw new InvalidOperationException("Intervallo tra colpi non plausibile.");
+      throw new InvalidOperationException("Unexpected interval between shots.");
     }
    }
    double duration=(points[points.Count-1].Tick-points[0].Tick)*15.625;
-   if(duration>20000)throw new InvalidOperationException("Spray oltre il limite di 20 secondi.");
+   if(duration>20000)throw new InvalidOperationException("The spray exceeds the 20-second limit.");
    return points;
   }
   private static double DeltaAngle(double a,double b) {
@@ -118,11 +118,11 @@ namespace RecoilProbe {
   }
   internal static int Round(double value) {
    if(Double.IsNaN(value)||Double.IsInfinity(value)||Math.Abs(value)>10000000)
-    throw new InvalidOperationException("Movimento AMC fuori scala.");
+    throw new InvalidOperationException("AMC movement is out of range.");
    return checked((int)Math.Round(value,MidpointRounding.AwayFromZero));
   }
   internal static void Delay(List<string> commands,int ms) {
-   if(ms<0)throw new InvalidOperationException("Timeline AMC non valida.");
+   if(ms<0)throw new InvalidOperationException("Invalid AMC timeline.");
    while(ms>0){int step=Math.Min(999,ms);commands.Add("Delay "+step+" ms");ms-=step;}
   }
   internal static void Move(List<string> commands,int dx,int dy,AmcResult result) {
@@ -130,7 +130,7 @@ namespace RecoilProbe {
    while(dx!=0 || dy!=0) {
     int x=Math.Max(-127,Math.Min(127,dx)),y=Math.Max(-127,Math.Min(127,dy));
     commands.Add("MoveR "+x+" "+y);result.MoveCommands++;dx-=x;dy-=y;
-    if(result.MoveCommands>10000)throw new InvalidOperationException("Troppi comandi AMC.");
+    if(result.MoveCommands>10000)throw new InvalidOperationException("Too many AMC commands.");
    }
   }
   internal const int SmoothStepMs = 10;
@@ -140,14 +140,14 @@ namespace RecoilProbe {
    ref int lastTime,AmcResult result) {
    if(dx==0&&dy==0)return;
    if(result.MoveRCommandCostMs<0||result.MoveRCommandCostMs>1)
-    throw new InvalidOperationException("Costo MoveR non supportato: usa 0 o 1 ms.");
+    throw new InvalidOperationException("Unsupported MoveR cost. Use 0 or 1 ms.");
    long magnitude=Math.Max(Math.Abs((long)dx),Math.Abs((long)dy));
    long chunks=(magnitude+126)/127;
    if(chunks>10000-result.MoveCommands)
-    throw new InvalidOperationException("Troppi comandi AMC.");
+    throw new InvalidOperationException("Too many AMC commands.");
    long wait=(long)time-lastTime-chunks*result.MoveRCommandCostMs;
    if(wait<0||wait>Int32.MaxValue)
-    throw new InvalidOperationException("I comandi MoveR non entrano nel tempo previsto. Nessun ritardo nascosto aggiunto.");
+    throw new InvalidOperationException("The MoveR commands exceed the available time. No extra delay was added.");
    Delay(commands,(int)wait);
    Move(commands,dx,dy,result);
    lastTime=time;
@@ -155,7 +155,7 @@ namespace RecoilProbe {
   private static void Segment(List<string> commands,int fromTime,int toTime,
    double fromX,double fromY,double toX,double toY,
    ref int lastTime,ref int lastX,ref int lastY,AmcResult result) {
-   if(toTime<fromTime)throw new InvalidOperationException("Timeline AMC non valida.");
+   if(toTime<fromTime)throw new InvalidOperationException("Invalid AMC timeline.");
    int span=toTime-fromTime;
    int parts=Math.Max(1,(span+SmoothStepMs-1)/SmoothStepMs);
    for(int part=1;part<=parts;part++) {
@@ -172,7 +172,7 @@ namespace RecoilProbe {
   private static void DynamicsSegment(List<string> commands,int fromTime,int toTime,
    RecoilPoint from,RecoilPoint to,RecoilDynamicsFit fit,double scale,
    ref int lastTime,ref int lastX,ref int lastY,AmcResult result) {
-   if(toTime<=fromTime)throw new InvalidOperationException("Timeline recoil interna non valida.");
+   if(toTime<=fromTime)throw new InvalidOperationException("Invalid internal recoil timeline.");
    int span=toTime-fromTime;
    int parts=Math.Max(1,(span+SmoothStepMs-1)/SmoothStepMs);
    double previousPitch=from.Pitch,previousYaw=from.Yaw;
@@ -202,7 +202,7 @@ namespace RecoilProbe {
   }
   internal static AmcResult Convert(RecordingData data,string output,double targetSensitivity) {
    if(!IdentityReader.ValidSensitivity(targetSensitivity))
-    throw new InvalidOperationException("Sensibilita' destinazione non valida.");
+    throw new InvalidOperationException("Invalid target sensitivity.");
    List<RecoilPoint> points=Points(data);
    AmcResult result=new AmcResult {Weapon=data.WeaponName,Shots=points.Count,
     SourcePath=data.SourcePath,SourceSensitivity=data.Sensitivity,TargetSensitivity=targetSensitivity,
@@ -212,7 +212,7 @@ namespace RecoilProbe {
    result.Dynamics=RecoilDynamics.Fit(points);
    List<string> commands=new List<string>();commands.Add("LeftDown 1");
    double firstTime=points[0].ObservedMs,firstTick=points[0].Tick;
-   if(firstTime<0 || firstTime>2000)throw new InvalidOperationException("Origine del primo colpo non valida.");
+   if(firstTime<0 || firstTime>2000)throw new InvalidOperationException("Invalid first-shot timestamp.");
    double scale=2.0/(targetSensitivity*0.022);
    int lastTime=0,lastX=0,lastY=0;
    List<double> gaps=new List<double>();
@@ -228,14 +228,14 @@ namespace RecoilProbe {
      ref lastTime,ref lastX,ref lastY,result);
    }
    if(result.MaximumTimingResidualMs>30)
-    throw new InvalidOperationException("Tempi osservati e tick troppo diversi. Ripeti la registrazione.");
+    throw new InvalidOperationException("Recorded times differ too much from game ticks. Record again.");
    gaps.Sort();double cycle=gaps[gaps.Count/2];
    int end=Round(firstTime+(points[points.Count-1].Tick-firstTick)*15.625+cycle);
    Sample finalSample=data.Samples[data.Samples.Count-1];
    if(!finalSample.left_down&&finalSample.observed_ms>=0) {
     int release=Round(finalSample.observed_ms);
     if(release<lastTime||release>20000)
-     throw new InvalidOperationException("Tempo di rilascio non compatibile con la registrazione.");
+     throw new InvalidOperationException("Release time is inconsistent with the recording.");
     end=release;result.ReleaseTimingSource="Observed left-button release";
    }
    Delay(commands,end-lastTime);commands.Add("LeftUp 1");Delay(commands,30000);
@@ -243,9 +243,9 @@ namespace RecoilProbe {
    return Save(result,commands,output);
   }
   internal static AmcResult Smooth(AmcInput data,string output,double targetSensitivity) {
-   if(data==null||data.Anchors.Count==0)throw new InvalidOperationException("AMC insufficiente.");
+   if(data==null||data.Anchors.Count==0)throw new InvalidOperationException("Insufficient AMC data.");
    if(!IdentityReader.ValidSensitivity(targetSensitivity))
-    throw new InvalidOperationException("Sensibilita' destinazione non valida.");
+    throw new InvalidOperationException("Invalid target sensitivity.");
    AmcResult result=new AmcResult {Weapon=data.WeaponName,SourceKind="AMC",
     SourcePath=data.SourcePath,SourceSensitivity=data.Sensitivity,TargetSensitivity=targetSensitivity,
     OriginalMoveCommands=data.MoveCommands,ReleaseTimingSource="Original AMC LeftUp time",
@@ -270,13 +270,13 @@ namespace RecoilProbe {
   }
   internal static AmcResult Save(AmcResult result,List<string> commands,string output) {
    if(result.MoveRCommandCostMs<0||result.MoveRCommandCostMs>1)
-    throw new InvalidOperationException("Costo MoveR non supportato: usa 0 o 1 ms.");
+    throw new InvalidOperationException("Unsupported MoveR cost. Use 0 or 1 ms.");
    string path=Path.GetFullPath(output);
    if(!String.Equals(Path.GetExtension(path),".amc",StringComparison.OrdinalIgnoreCase))
-    throw new InvalidOperationException("L'output deve avere estensione .amc.");
+    throw new InvalidOperationException("The output file must have an .amc extension.");
    result.AmcPath=path;result.ReportPath=Path.ChangeExtension(path,".report.json");
    if(File.Exists(path)||File.Exists(result.ReportPath))
-    throw new InvalidOperationException("Output gia' esistente. Scegli un nome nuovo.");
+    throw new InvalidOperationException("The output file already exists. Choose a new name.");
    Directory.CreateDirectory(Path.GetDirectoryName(path));
    // Finish the report in memory before creating output files.
    string report=RecordingIO.Serializer().Serialize(result);
@@ -287,7 +287,7 @@ namespace RecoilProbe {
      writer.WriteStartDocument();writer.WriteStartElement("Root");writer.WriteStartElement("DefaultMacro");
      writer.WriteElementString("Major","");
      writer.WriteElementString("Description",result.Weapon+" · SENS "+
-      result.TargetSensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+" · SMOOTH 10 ms · PROVA NON VALIDATA IN GIOCO");
+      result.TargetSensitivity.ToString("0.000###",CultureInfo.InvariantCulture)+" · SMOOTH 10 ms · NOT VERIFIED IN GAME");
      writer.WriteElementString("Comment","MoveRCommandCostMs="+result.MoveRCommandCostMs.ToString(CultureInfo.InvariantCulture)+
       "; "+result.CommandTimingConvention+" "+result.Method+" "+result.Assumptions+
       " Source: "+(result.SourcePath==null?"recording":Path.GetFileName(result.SourcePath))+

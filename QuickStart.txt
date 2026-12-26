@@ -1,0 +1,33 @@
+RecoilLabs 0.3.9    |    Windows x64    |    CS2 build 14202
+
+Extract the entire ZIP to a writable folder. Run Launch.cmd from the top
+folder. To try Converter with an existing file, you can leave CS2 closed.
+
+Extract a profile
+
+1. Start CS2 with -insecure and load a local offline practice map.
+2. Equip a supported full-auto weapon and reload completely. Leave zoom
+   and burst mode off. Wait for recoil and any animations to settle.
+3. In Extractor, check the weapon and sensitivity. Choose AMC or XML Razer.
+4. Press F8 without firing. The selected format folder (AMC or XML)
+   contains the export, its .recoil.json snapshot and a .report.json.
+
+Convert a file
+
+Open Converter and select a .recoil.json snapshot, AMC file or recording.
+Check the original sensitivity and choose your target when available.
+Direct AMC to XML conversion keeps the original movement and sensitivity.
+
+Record a spray
+
+In Recorder, press F8 to arm. Return to CS2 and wait a second with the
+left button released. Hold the mouse still, fire one spray and release.
+Recorder saves the CSV and JSON together in Recordings. Keep both files.
+
+After a CS2 update
+
+If a read fails, open Report and check CS2_Diagnostics.txt. A build
+value of 0 means the version could not be confirmed. The report stays
+on your PC. Review it before sharing.
+
+The recoil model is experimental. Live accuracy remains unverified.

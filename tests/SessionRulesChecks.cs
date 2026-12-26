@@ -22,7 +22,7 @@ internal static class SessionRulesChecks {
  internal static void Run(Action<bool,string> check,Action<Action,string> reject) {
   List<IntPtr> allocations=new List<IntPtr>();
   try {
-   IntPtr client=Allocate(allocations,0x2800000),engine=Allocate(allocations,0x920000);
+   IntPtr client=Allocate(allocations,0x2800000),engine=Allocate(allocations,Layout.NetworkClient+IntPtr.Size);
    IntPtr pawn=Allocate(allocations,0x4000),network=Allocate(allocations,0x400);
    IntPtr rules=Allocate(allocations,0x200),otherRules=Allocate(allocations,0x200);
    IntPtr proxy=Allocate(allocations,0x700),decoyProxy=Allocate(allocations,0x700);
@@ -44,10 +44,10 @@ internal static class SessionRulesChecks {
    using(Process own=Process.GetCurrentProcess())using(ReadMemory memory=new ReadMemory(own.Id)) {
     SessionRulesReference reference=SessionRulesReference.Read(memory,pawn.ToInt64());
     check(reference.Rules==rules.ToInt64()&&reference.Proxy==proxy.ToInt64()&&reference.Identity==target.ToInt64(),
-     "14190 rules come from the exact cs_gamerules proxy and not either conflicting global");
+     "14202 rules come from the exact cs_gamerules proxy and not either conflicting global");
     reference.Validate(memory);
-    check(memory.PointerTrace.Contains("Regole della sessione (cs_gamerules)")&&
-     memory.PointerTrace.Contains("Identita' delle regole"),"Rules diagnostics retain proxy identity and actual pointer source");
+    check(memory.PointerTrace.Contains("Session rules (cs_gamerules)")&&
+     memory.PointerTrace.Contains("Rules identity"),"Rules diagnostics retain proxy identity and actual pointer source");
     Game session=(Game)FormatterServices.GetUninitializedObject(typeof(Game));
     session.Process=own;session.Memory=memory;session.Client=client.ToInt64();session.Engine=engine.ToInt64();
     session.Pawn=pawn.ToInt64();session.Rules=reference.Rules;session.RulesReference=reference;

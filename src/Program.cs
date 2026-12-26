@@ -11,9 +11,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyTitle("CS2 Recoil Probe")]
-[assembly: System.Reflection.AssemblyVersion("0.3.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.3.8.0")]
+[assembly: System.Reflection.AssemblyTitle("RecoilLabs")]
+[assembly: System.Reflection.AssemblyVersion("0.3.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.9.0")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("CoreChecks")]
 
 namespace RecoilProbe {
@@ -53,15 +53,15 @@ namespace RecoilProbe {
   }
   internal byte[] Bytes(long address, int count) {
    if (address < 0x10000 || address > 0x00007FFFFFFFFFFF || count < 1 || count > 4096)
-    throw new InvalidOperationException("Indirizzo di memoria non valido.");
+    throw new InvalidOperationException("Invalid memory address.");
    byte[] data = new byte[count];
    UIntPtr got;
    if (!Native.ReadProcessMemory(handle, new IntPtr(address), data, new UIntPtr((uint)count), out got)
     || got.ToUInt64() != (ulong)count)
-    throw new InvalidOperationException("Lettura incompleta. Gioco chiuso, mappa cambiata o layout diverso.");
+    throw new InvalidOperationException("Incomplete read. CS2 closed, the map changed or the layout is incompatible.");
    return data;
   }
-  internal long Pointer(long at) { return NamedPointer(at,"Puntatore senza nome"); }
+  internal long Pointer(long at) { return NamedPointer(at,"Unnamed pointer"); }
   internal long NamedPointer(long at,string field) {
    long p;
    try {p=BitConverter.ToInt64(Bytes(at,8),0);}
@@ -94,7 +94,7 @@ namespace RecoilProbe {
   internal void Validate(float limit) {
    foreach (float v in new float[] { pitch, yaw, roll })
     if (float.IsNaN(v) || float.IsInfinity(v) || Math.Abs(v) > limit)
-     throw new InvalidOperationException("Valori angolari non plausibili. Nessuna conversione AMC.");
+     throw new InvalidOperationException("Implausible angle. AMC conversion stopped.");
   }
  }
  internal sealed class Sample {
@@ -123,11 +123,14 @@ namespace RecoilProbe {
    return currentIdentity;
   }
   internal Game() : this(true) { }
-  internal Game(bool requireRecoil) {
+  private BuildInfo installed=new BuildInfo();
+  private bool readBuild, localServer;
+  internal Game(bool requireRecoil) : this(requireRecoil,true) { }
+  internal Game(bool requireRecoil,bool reportFailure) {
    Process[] list = System.Diagnostics.Process.GetProcessesByName("cs2");
    if (list.Length != 1) {
     foreach (Process p in list) p.Dispose();
-    throw new InvalidOperationException("Apri una sola istanza di CS2 in pratica locale.");
+    throw new InvalidOperationException("Start one instance of CS2 in offline practice.");
    }
    Process = list[0]; Pid = Process.Id;
    try {
@@ -143,8 +146,10 @@ namespace RecoilProbe {
     if (String.IsNullOrWhiteSpace(command) ||
      !System.Text.RegularExpressions.Regex.IsMatch(command, @"(?:^|\s)-insecure(?:\s|$)",
       System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-     throw new InvalidOperationException("Avvia CS2 con -insecure nelle opzioni di avvio di Steam.");
+     throw new InvalidOperationException("Start CS2 with -insecure in Steam launch options.");
+    installed=BuildInfo.Read(Process.MainModule.FileName);
     foreach (ProcessModule module in Process.Modules) {
+     if(String.Equals(module.ModuleName,"server.dll",StringComparison.OrdinalIgnoreCase))localServer=true;
      if (String.Equals(module.ModuleName, "client.dll", StringComparison.OrdinalIgnoreCase)) {
       Client = module.BaseAddress.ToInt64(); ClientVersion = module.FileVersionInfo.FileVersion;
      }
@@ -152,27 +157,27 @@ namespace RecoilProbe {
       Engine = module.BaseAddress.ToInt64(); EngineVersion = module.FileVersionInfo.FileVersion;
      }
     }
-    if (Client == 0 || Engine == 0) throw new InvalidOperationException("Moduli CS2 non trovati.");
+    if (Client == 0 || Engine == 0) throw new InvalidOperationException("CS2 modules are still loading.");
     Memory = new ReadMemory(Pid);
     Build = Memory.Int(Engine + Layout.BuildNumber);
-    if (Build != Layout.TargetBuild)
-     throw new InvalidOperationException("Build gioco " + Build + "; layout disponibile " +
-      Layout.TargetBuild + ". Lettura interrotta: servono dati della stessa build.");
-    Pawn = Memory.NamedPointer(Client + Layout.LocalPawn,"Giocatore locale");
-    Controller = Memory.NamedPointer(Client + Layout.LocalController,"Controller locale");
+    readBuild=true;
+    installed.Validate(Build);
+    if(!localServer)throw new InvalidOperationException("Start an offline practice map and wait for the local server to load.");
+    Pawn = Memory.NamedPointer(Client + Layout.LocalPawn,"Local player");
+    Controller = Memory.NamedPointer(Client + Layout.LocalController,"Local controller");
     RulesReference = SessionRulesReference.Read(Memory,Pawn);
     Rules = RulesReference.Rules;
     if (Memory.Byte(Controller + Layout.IsLocalController) != 1)
-     throw new InvalidOperationException("Controller locale non validato.");
+     throw new InvalidOperationException("Local controller validation failed.");
     VerifySession();
     ReadIdentity();
     if(requireRecoil) {
-     Services=Memory.NamedPointer(Pawn+Layout.AimPunchServices,"Servizi del recoil");
-     Camera=Memory.NamedPointer(Pawn+Layout.CameraServices,"Servizi della telecamera");
+     Services=Memory.NamedPointer(Pawn+Layout.AimPunchServices,"Recoil services");
+     Camera=Memory.NamedPointer(Pawn+Layout.CameraServices,"Camera services");
      VerifySession();
     }
    } catch(Exception ex) {
-    Diagnostics.Record(ex,StartupContext(),Memory==null?null:Memory.PointerTrace);
+    if(reportFailure)Diagnostics.Record(ex,StartupContext(),Memory==null?null:Memory.PointerTrace);
     Dispose();throw;
    }
   }
@@ -183,25 +188,25 @@ namespace RecoilProbe {
    }
   }
   internal void VerifySession() {
-   if (Process.HasExited) throw new InvalidOperationException("CS2 chiuso.");
-   if (Memory.NamedPointer(Client + Layout.LocalPawn,"Giocatore locale") != Pawn ||
-    (Services!=0 && Memory.NamedPointer(Pawn + Layout.AimPunchServices,"Servizi del recoil") != Services) ||
-    (Camera!=0 && Memory.NamedPointer(Pawn + Layout.CameraServices,"Servizi della telecamera") != Camera))
-    throw new InvalidOperationException("Pawn o mappa cambiati. Ripeti la prova.");
+   if (Process.HasExited) throw new InvalidOperationException("CS2 closed.");
+   if (Memory.NamedPointer(Client + Layout.LocalPawn,"Local player") != Pawn ||
+    (Services!=0 && Memory.NamedPointer(Pawn + Layout.AimPunchServices,"Recoil services") != Services) ||
+    (Camera!=0 && Memory.NamedPointer(Pawn + Layout.CameraServices,"Camera services") != Camera))
+    throw new InvalidOperationException("Player or map changed. Try again.");
    if(RulesReference==null||RulesReference.Rules!=Rules)
-    throw new InvalidOperationException("Regole della sessione non validate.");
+    throw new InvalidOperationException("Session rules validation failed.");
    RulesReference.Validate(Memory);
    if (Memory.Byte(Rules + Layout.IsValveServer) != 0)
-    throw new InvalidOperationException("Server Valve rilevato. Usa una mappa di pratica locale.");
+    throw new InvalidOperationException("Valve server detected. Only offline practice is supported.");
    int health = Memory.Int(Pawn + Layout.Health);
    if (health <= 0 || health > 1000 || Memory.Byte(Pawn + Layout.LifeState) != 0)
-    throw new InvalidOperationException("Giocatore locale non vivo o dati non validi.");
-   long network = Memory.NamedPointer(Engine + Layout.NetworkClient,"Client della sessione");
+    throw new InvalidOperationException("Local player is not alive or the data is invalid.");
+   long network = Memory.NamedPointer(Engine + Layout.NetworkClient,"Session client");
    int signon = Memory.Int(network + Layout.SignOnState);
-   if (signon != 6) throw new InvalidOperationException("La mappa non e' ancora pronta (sign-on " + signon + ").");
+   if (signon != 6) throw new InvalidOperationException("The map is still loading (sign-on " + signon + ").");
   }
   internal Sample Read() {
-   if(Services==0)throw new InvalidOperationException("I servizi del recoil non sono stati inizializzati per la registrazione.");
+   if(Services==0)throw new InvalidOperationException("Recoil services were not initialized for recording.");
    for (int attempt = 0; attempt < 3; attempt++) {
     long begin = Stopwatch.GetTimestamp();
     int shotsBefore = Memory.Int(Pawn + Layout.ShotsFired);
@@ -230,7 +235,7 @@ namespace RecoilProbe {
     s.camera_view_punch_tick_ratio=BitConverter.ToSingle(camera,
      Layout.CameraViewPunchTickRatio-Layout.CameraViewPunchAngle);
     s.controller_tick = Memory.Int(Controller + Layout.TickBase);
-    s.client_tick = Memory.Int(Memory.NamedPointer(Engine + Layout.NetworkClient,"Client della sessione") + Layout.ClientTick);
+    s.client_tick = Memory.Int(Memory.NamedPointer(Engine + Layout.NetworkClient,"Session client") + Layout.ClientTick);
     int shotsAfter = Memory.Int(Pawn + Layout.ShotsFired);
     long end = Stopwatch.GetTimestamp();
     if (shotsBefore != shotsAfter) continue;
@@ -249,15 +254,17 @@ namespace RecoilProbe {
      !Finite(s.weapon_recoil_index_float)||!Finite(s.weapon_last_shot_time)||
      s.weapon_recoil_index<0||s.weapon_recoil_index>1000||
      s.predictable_tick < -1 || s.unpredictable_tick < -1 || s.camera_view_punch_tick < -1)
-     throw new InvalidOperationException("Campi di memoria non plausibili.");
+     throw new InvalidOperationException("Implausible memory fields.");
     return s;
    }
-   throw new InvalidOperationException("Campione incoerente durante il cambio di colpo.");
+   throw new InvalidOperationException("A shot changed during sampling. Try again.");
   }
   internal string StartupContext() {
-   return "PID: "+Pid+"\r\nBuild letta: "+Build+"\r\nBuild supportata: "+Layout.TargetBuild+
-    "\r\nclient.dll: "+ClientVersion+" @0x"+Client.ToString("X",CultureInfo.InvariantCulture)+
-    "\r\nengine2.dll: "+EngineVersion+" @0x"+Engine.ToString("X",CultureInfo.InvariantCulture);
+   return "PID: "+Pid+"\r\nEngine build: "+(!readBuild?"not read":Build<=0?Build+" (unavailable)":Build.ToString(CultureInfo.InvariantCulture))+
+    "\r\nSupported build: "+Layout.TargetBuild+"\r\n"+installed.Describe()+
+    "\r\nLocal server module: "+(localServer?"loaded":"not detected")+
+    "\r\nclient.dll: "+(String.IsNullOrWhiteSpace(ClientVersion)?"unknown":ClientVersion)+" @0x"+Client.ToString("X",CultureInfo.InvariantCulture)+
+    "\r\nengine2.dll: "+(String.IsNullOrWhiteSpace(EngineVersion)?"unknown":EngineVersion)+" @0x"+Engine.ToString("X",CultureInfo.InvariantCulture);
   }
   private static bool Finite(float v) { return !float.IsNaN(v) && !float.IsInfinity(v); }
   public void Dispose() {

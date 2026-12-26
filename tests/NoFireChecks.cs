@@ -37,6 +37,20 @@ internal static class NoFireChecks {
    "No-fire JSON roundtrip preserves native inputs separately from model assumptions");
   check(!loaded.NativeParametersRead&&!loaded.CurrentEngineAlgorithmVerified,
    "Synthetic inputs do not claim live extraction or current engine verification");
+  check(loaded.Version=="0.3.9"&&loaded.Build==14202&&loaded.SchemaCommit==Layout.SourceCommit,
+   "New parameter files identify the current app and layout");
+  WeaponSnapshot old=Example(),oldLoaded;
+  old.Version="0.3.8";old.Build=14190;old.SchemaCommit="fa24ed457f096f519d2cdbb95db55f4b7bc5c6df";
+  string legacyPath=Path.Combine(output,"LEGACY_038.recoil.json");
+  File.WriteAllText(legacyPath,RecordingIO.Serializer().Serialize(old));
+  check(WeaponSnapshotIO.TryLoad(legacyPath,out oldLoaded)&&oldLoaded.Build==14190&&
+   oldLoaded.SchemaCommit==old.SchemaCommit&&oldLoaded.Version=="0.3.8",
+   "Offline import preserves the original V0.3.8 build and layout");
+  old.SchemaCommit=Layout.SourceCommit;
+  string mismatchedPath=Path.Combine(output,"MISMATCHED_038.recoil.json");
+  File.WriteAllText(mismatchedPath,RecordingIO.Serializer().Serialize(old));
+  reject(delegate{WeaponSnapshot ignored;WeaponSnapshotIO.TryLoad(mismatchedPath,out ignored);},
+   "Offline importer rejects a V0.3.8 build paired with a V0.3.9 schema");
   AmcResult result=NoFireGenerator.Convert(loaded,amcPath,1.25);
   AmcInput amc=AmcInput.Load(result.AmcPath);
   check(result.MoveRCommandCostMs==1&&amc.MoveRCommandCostMs==1&&!result.CommandTimingMeasured,
@@ -190,25 +204,25 @@ internal static class NoFireChecks {
      "M4A1-S firing variants reconstruct distinct trajectories from their own native magnitudes and variances");
     string offName=NoFireGenerator.SuggestedFileName(unsilencedSnapshot,1.25);
     string onName=NoFireGenerator.SuggestedFileName(silencedSnapshot,1.25);
-    check(offName.StartsWith("M4A1_S_SENZA_SILENZIATORE_")&&onName.StartsWith("M4A1_S_CON_SILENZIATORE_")&&
-     WeaponVariant.DisplayName(unsilencedSnapshot)=="M4A1-S senza silenziatore"&&
-     WeaponVariant.DisplayName(silencedSnapshot)=="M4A1-S con silenziatore",
+    check(offName.StartsWith("M4A1_S_SILENCER_OFF_")&&onName.StartsWith("M4A1_S_SILENCER_ON_")&&
+     WeaponVariant.DisplayName(unsilencedSnapshot)=="M4A1-S · Silencer off"&&
+     WeaponVariant.DisplayName(silencedSnapshot)=="M4A1-S · Silencer on",
      "File suggestions and snapshot UI distinguish both M4A1-S profiles without changing the canonical weapon ID");
     string offSelection=Path.Combine(output,offName);
     MacroExportResult offAmc=MainForm.ExportSnapshot(unsilencedSnapshot,offSelection,MacroFormat.Amc,out savedParameters);
     AmcInput offMaster=AmcInput.Load(offAmc.OutputPath);
     check(WeaponSnapshotIO.TryLoad(savedParameters,out m4Roundtrip)&&m4Roundtrip.Weapon=="M4A1_S"&&
      m4Roundtrip.Native.Mode==0&&m4Roundtrip.Native.SilencerOn==false&&m4Roundtrip.Native.RecoilMagnitude==25&&
-     offMaster.WeaponName=="M4A1_S_SENZA_SILENZIATORE"&&offMaster.ReleaseTime==1999,
+     offMaster.WeaponName=="M4A1_S_SILENCER_OFF"&&offMaster.ReleaseTime==1999,
      "Unsilenced M4A1-S completes AMC extraction and JSON reimport with its own profile header and primary recoil");
     MacroExportResult offXml=MainForm.ExportSnapshot(unsilencedSnapshot,offSelection,MacroFormat.XmlRazer,out savedParameters);
     check(WeaponSnapshotIO.TryLoad(savedParameters,out m4Roundtrip)&&m4Roundtrip.Native.SilencerOn==false&&
-     Path.GetFileName(offXml.OutputPath).StartsWith("M4A1_S_SENZA_SILENZIATORE_")&&
+     Path.GetFileName(offXml.OutputPath).StartsWith("M4A1_S_SILENCER_OFF_")&&
      offXml.Xml.MoveCommands==offAmc.Amc.MoveCommands&&offXml.Xml.TotalX==offAmc.Amc.TotalX&&
      offXml.Xml.TotalY==offAmc.Amc.TotalY&&offXml.Xml.ReleaseTimeMs==offMaster.ReleaseTime&&
      offXml.Xml.MoveRCommandCostMs==1&&!offXml.Xml.CoordinatesScaled,
      "Unsilenced M4A1-S completes XML extraction with its own file name and unchanged AMC movement/timing calibration");
-    check(silencedMaster.WeaponName=="M4A1_S_CON_SILENZIATORE"&&
+    check(silencedMaster.WeaponName=="M4A1_S_SILENCER_ON"&&
      (offAmc.Amc.TotalX!=silencedAmc.Amc.TotalX||offAmc.Amc.TotalY!=silencedAmc.Amc.TotalY),
      "Both M4A1-S AMC descriptions identify their firing variant and retain different generated movement totals");
     unsilencedRead.SilencerOn=true;
@@ -220,7 +234,7 @@ internal static class NoFireChecks {
     ((Dictionary<string,object>)legacyObject["Native"]).Remove("SilencerOn");
     File.WriteAllText(legacy,RecordingIO.Serializer().Serialize(legacyObject));
     check(WeaponSnapshotIO.TryLoad(legacy,out m4Roundtrip)&&m4Roundtrip.Native.Mode==0&&
-     !m4Roundtrip.Native.SilencerOn.HasValue&&WeaponVariant.ExportName(m4Roundtrip)=="M4A1_S_SENZA_SILENZIATORE",
+     !m4Roundtrip.Native.SilencerOn.HasValue&&WeaponVariant.ExportName(m4Roundtrip)=="M4A1_S_SILENCER_OFF",
      "Previous M4A1-S JSON snapshots without a silencer flag remain importable using their recorded firing mode");
     Marshal.WriteByte(weapon,Layout.WeaponSilencerOn,2);
     reject(delegate{WeaponDataReader.ReadParameters(memory,weapon.ToInt64(),"weapon_m4a1",60);},
@@ -232,13 +246,13 @@ internal static class NoFireChecks {
     reject(delegate{WeaponDataReader.Validate(silencedSnapshot);},"M4A1-S mode 1 cannot bypass an unsupported bullet count");
     InvalidOperationException parameterFailure=null;
     try{WeaponDataReader.Validate(silencedSnapshot);}catch(InvalidOperationException ex){parameterFailure=ex;}
-    check(parameterFailure!=null&&parameterFailure.Message.Contains("proiettili per colpo=2"),
+    check(parameterFailure!=null&&parameterFailure.Message.Contains("bullets per shot=2"),
      "Validation identifies the exact failing parameter instead of the old combined full-auto/mode error");
     Diagnostics.ReportDirectory=output;Diagnostics.Record(parameterFailure,"M4A1-S TEST MEMORY ONLY",memory.PointerTrace);
     string parameterDiagnostic=File.ReadAllText(Diagnostics.LastPath);
-    check(parameterDiagnostic.Contains("PARAMETRI ARMA LETTI")&&parameterDiagnostic.Contains("ID arma: 60")&&
-     parameterDiagnostic.Contains("Full-auto VData: true")&&parameterDiagnostic.Contains("Proiettili per colpo: 2")&&
-     parameterDiagnostic.Contains("Modalita' m_weaponMode: 1")&&parameterDiagnostic.Contains("Magnitudine recoil: 21"),
+    check(parameterDiagnostic.Contains("WEAPON PARAMETERS")&&parameterDiagnostic.Contains("Weapon ID: 60")&&
+     parameterDiagnostic.Contains("Full-auto VData: true")&&parameterDiagnostic.Contains("Bullets per shot: 2")&&
+     parameterDiagnostic.Contains("Firing mode (m_weaponMode): 1")&&parameterDiagnostic.Contains("Recoil magnitude: 21"),
      "Diagnostic preserves the actual ID, full-auto flag, bullet count, firing mode and selected recoil values");
     Diagnostics.Record(parameterFailure);
     check(File.ReadAllText(Diagnostics.LastPath)==parameterDiagnostic,

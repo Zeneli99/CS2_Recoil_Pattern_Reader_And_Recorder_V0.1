@@ -1,11 +1,9 @@
 using System;
-using System.Drawing;
 using System.IO;
-using System.Windows.Forms;
 
 namespace RecoilProbe {
  internal enum MacroFormat { Amc, XmlRazer }
- internal sealed class OutputFormatChoice : ComboBox {
+ internal static class FormatPreference {
   private static MacroFormat last=LoadChoice();
   private static string ChoicePath {
    get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RecoilLabs","ExportFormat.txt");}
@@ -15,19 +13,16 @@ namespace RecoilProbe {
    try{return File.ReadAllText(ChoicePath).Trim()=="XML"?MacroFormat.XmlRazer:MacroFormat.Amc;}
    catch(IOException){return MacroFormat.Amc;}catch(UnauthorizedAccessException){return MacroFormat.Amc;}
   }
-  internal MacroFormat SelectedFormat {get{return SelectedIndex==1?MacroFormat.XmlRazer:MacroFormat.Amc;}}
-  internal OutputFormatChoice(Form form,int x,int y,int width) {
-   Name="OutputFormat";DropDownStyle=ComboBoxStyle.DropDownList;FlatStyle=FlatStyle.Flat;
-   BackColor=Color.FromArgb(28,28,31);ForeColor=Color.Gainsboro;
-   Location=new Point(x,y);Size=new Size(width,25);Items.AddRange(new object[] {"AMC","XML Razer"});
-   SelectedIndex=(int)last;
-   SelectedIndexChanged+=delegate {
-    last=SelectedFormat;
+  internal static MacroFormat Selected {
+   get{return last;}
+   set {
+    last=value;
     if(Environment.GetEnvironmentVariable("CS2_PROBE_TEST_MODE")=="1")return;
-    try{Directory.CreateDirectory(Path.GetDirectoryName(ChoicePath));File.WriteAllText(ChoicePath,SelectedFormat==MacroFormat.XmlRazer?"XML":"AMC");}
-    catch(IOException){}catch(UnauthorizedAccessException){}
-   };
-   form.Controls.Add(this);
+    try {
+     Directory.CreateDirectory(Path.GetDirectoryName(ChoicePath));
+     File.WriteAllText(ChoicePath,value==MacroFormat.XmlRazer?"XML":"AMC");
+    } catch(IOException){}catch(UnauthorizedAccessException){}
+   }
   }
  }
  internal sealed class MacroExportResult {

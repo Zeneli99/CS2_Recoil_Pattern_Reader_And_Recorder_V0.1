@@ -1,103 +1,206 @@
 using System;
 using System.Diagnostics;
-using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
 namespace RecoilProbe {
- internal sealed class MainForm : Form {
-  private TextBox weapon,sensitivity,folder,log;
-  private Label detected;
-  private Button record,report,converter,recorder,choose;
-  private OutputFormatChoice format;
-  private bool busy,detecting;
-  private System.Windows.Forms.Timer monitor;
-  private const int HotkeyId=8119;
-  internal MainForm() {
-   Ui.Style(this,"CS2 SENZA SPARARE · V0.3.8 SPERIMENTALE");Ui.Title(this,"CS2 SENZA SPARARE");
-   Ui.Label(this,"V0.3.8",470,25,60,24);
-   converter=Ui.Button(this,"CONVERTER",20,54,145,29);
-   converter.Click+=delegate {using(ConverterForm form=new ConverterForm())form.ShowDialog(this);};
-   recorder=Ui.Button(this,"RECORDER / TEST",180,54,165,29);
-   recorder.Click+=delegate {
-    monitor.Stop();Native.UnregisterHotKey(Handle,HotkeyId);
-    try{using(RecorderForm form=new RecorderForm())form.ShowDialog(this);}
-    finally{Native.RegisterHotKey(Handle,HotkeyId,0x4000,0x77);monitor.Start();}
-   };
-   report=Ui.Button(this,"REPORT",365,54,155,29);
-   report.Click+=delegate {try{Diagnostics.Open();}catch(Exception ex){log.Text=ex.Message;}};
-   Ui.Label(this,"Arma · AUTO",20,96,230,21);Ui.Label(this,"Sensibilita' · AUTO",295,96,220,21);
-   weapon=Ui.Text(this,"In attesa di CS2",20,120,250,true);
-   sensitivity=Ui.Text(this,"AUTO",295,120,225,true);
-   detected=Ui.Label(this,"Mappa offline · -insecure · arma automatica senza zoom.",20,150,500,29);
-   folder=Ui.Text(this,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Estrazioni"),20,183,395,false);
-   choose=Ui.Button(this,"Cartella",425,181,95,28);
-   choose.Click+=delegate {using(FolderBrowserDialog dialog=new FolderBrowserDialog()) {
-    dialog.SelectedPath=folder.Text;if(dialog.ShowDialog(this)==DialogResult.OK)folder.Text=dialog.SelectedPath;
-   }};
-   Ui.Label(this,"Formato:",20,216,85,23);format=new OutputFormatChoice(this,110,212,410);
-   record=Ui.Button(this,"ESTRAI + AMC · F8",20,243,245,35);record.Click+=delegate {Extract();};
-   Button open=Ui.Button(this,"Apri estrazioni",280,243,240,35);
-   open.Click+=delegate {try{Directory.CreateDirectory(folder.Text);Process.Start(folder.Text);}catch(Exception ex){log.Text=ex.Message;}};
-   log=Ui.Text(this,"Non sparare. Ricarica, attendi il reset recoil, poi F8.\r\nScegli AMC o XML Razer prima di estrarre.",20,292,500,true);
-   log.Multiline=true;log.Size=new Size(500,52);
-   format.SelectedIndexChanged+=delegate{UpdateFormat();};UpdateFormat();
-   monitor=new System.Windows.Forms.Timer {Interval=1500};monitor.Tick+=delegate {Detect();};
-   FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;log.Text="Attendi il salvataggio dei file.";}};
+ internal sealed partial class MainForm : Form {
+  private Recorder capture;
+  private AmcInput executionAmc;
+  internal AmcInput amc;
+  internal WeaponSnapshot snapshot;
+  internal RecordingData data;
+  private bool Loaded {get{return data!=null||snapshot!=null||amc!=null;}}
+  private static string DisplayWeapon(string name) {
+   switch(name) {
+    case "AK47":return "AK-47";
+    case "MAC10":return "MAC-10";
+    case "SG553":return "SG 553";
+    case "UMP45":return "UMP-45";
+    case "MP5_SD":return "MP5-SD";
+    case "M4A1_S":return "M4A1-S";
+    default:return name.Replace('_',' ');
+   }
   }
-  protected override void OnShown(EventArgs e) {
-   base.OnShown(e);if(Environment.GetEnvironmentVariable("CS2_PROBE_TEST_MODE")!="1"){monitor.Start();Detect();}
+  private void SetIdentity(GameIdentity info) {
+   connected=info!=null;
+   weaponText=connected?DisplayWeapon(WeaponVariant.DisplayName(info)):"Waiting";
+   sensText=connected?Ui.Sens(info.Sensitivity):"Auto";
+   buildText=connected?RecoilProbe.Layout.TargetBuild.ToString(CultureInfo.InvariantCulture):"—";
+   Invalidate();
   }
   private void Detect() {
-   if(busy||detecting||IsDisposed)return;detecting=true;
-   ThreadPool.QueueUserWorkItem(delegate(object ignored) {
-    GameIdentity info=null;string error=null;
-    try{using(Game game=new Game(false))info=game.ReadIdentity();}catch(Exception ex){error=ex.Message;}
-    Ui.Post(this,delegate {
-     detecting=false;if(busy)return;
-     weapon.Text=info==null?"In attesa":WeaponVariant.DisplayName(info);sensitivity.Text=info==null?"AUTO":Ui.Sens(info.Sensitivity);
-     detected.Text=info==null?error:info.Scoped?"Togli lo zoom prima dell'estrazione.":
-      "Arma e sensibilita' lette · caricatore "+info.Ammo+" · non sparare";
+   if(testMode||busy||detecting||closing||page==2||IsDisposed)return;
+   detecting=true;
+   int request=epoch;
+   ThreadPool.QueueUserWorkItem(delegate(object state) {
+    GameIdentity info=null;string error="";
+    try {using(Game game=new Game(false,false)){info=game.ReadIdentity();}}
+    catch(Exception ex){error=ex.Message;}
+    Ui.Post(this,delegate{
+     detecting=false;
+     if(request!=epoch||busy||closing||page==2)return;
+     SetIdentity(info);
+     bool update=String.IsNullOrEmpty(statusText)||statusText==detectError;
+     detectError=info==null?error:info.Scoped?"Leave zoom before starting.":"";
+     if(update)UpdateHint();
     });
    });
+  }
+  private void BeginOperation(string message) {
+   epoch++;busy=true;Sync();Status(message);
+  }
+  private void Finish(string message,bool error=false) {
+   busy=false;Sync();Status(message,error);
+   if(closing)Close();
+  }
+  private void RunAction() {
+   if(!Enabled||testMode)return;
+   if(capture!=null){StopRecording();return;}
+   if(busy)return;
+   if(page==0)Extract();else if(page==1)Record();else Export();
+  }
+  private static string Exported(MacroExportResult result) {
+   return "Saved "+Path.GetFileName(result.OutputPath)+" · "+result.Moves+" moves · "+Path.GetDirectoryName(result.OutputPath);
   }
   private void Extract() {
-   if(busy||!Enabled)return;
-   string outputFolder;try{outputFolder=Path.GetFullPath(folder.Text);}catch(Exception ex){log.Text=ex.Message;return;}
-   MacroFormat selected=format.SelectedFormat;
-   busy=true;record.Enabled=false;folder.Enabled=false;choose.Enabled=false;converter.Enabled=false;recorder.Enabled=false;format.Enabled=false;
-   log.Text="Leggo VData e controllo che l'arma sia ferma...";
-   ThreadPool.QueueUserWorkItem(delegate(object ignored) {
-    MacroExportResult result=null;WeaponSnapshot input=null;string error=null,snapshotPath=null;
+   string directory=folders[0];MacroFormat selected=SelectedFormat;
+   BeginOperation("Checking the weapon and reading its parameters…");
+   ThreadPool.QueueUserWorkItem(delegate(object state){
+    WeaponSnapshot input=null;string error=null,parameters=null;MacroExportResult result=null;
     try {
      using(Game game=new Game(false))input=WeaponDataReader.Extract(game);
-     string selection=Path.Combine(outputFolder,NoFireGenerator.SuggestedFileName(input,input.Sensitivity));
-     result=ExportSnapshot(input,selection,selected,out snapshotPath);
-    } catch(Exception ex){error=ex.Message;Diagnostics.Record(ex);}
-    Ui.Post(this,delegate {
-     busy=false;record.Enabled=true;folder.Enabled=true;choose.Enabled=true;converter.Enabled=true;recorder.Enabled=true;format.Enabled=true;
-     if(input!=null){weapon.Text=WeaponVariant.DisplayName(input);sensitivity.Text=Ui.Sens(input.Sensitivity);}
-     log.Text=error!=null?(selected==MacroFormat.XmlRazer?"XML non creato: ":"AMC non creato: ")+error+
-      (snapshotPath!=null?"\r\nParametri conservati. Premi REPORT.":"\r\nPremi REPORT per la diagnostica."):
-      (selected==MacroFormat.XmlRazer?"XML Razer salvato":"AMC salvato")+" · "+result.Moves+" MoveR\r\n"+result.OutputPath;
+     string selection=Path.Combine(directory,NoFireGenerator.SuggestedFileName(input,input.Sensitivity));
+     result=ExportSnapshot(input,selection,selected,out parameters);
+    } catch(Exception ex){Diagnostics.Record(ex);error=ex.Message;}
+    Ui.Post(this,delegate{
+     if(input!=null) {
+      connected=true;weaponText=DisplayWeapon(WeaponVariant.DisplayName(input));
+      sensText=Ui.Sens(input.Sensitivity);buildText=input.Build.ToString(CultureInfo.InvariantCulture);
+     }
+     if(error!=null)Finish((parameters==null?"See Report · ":"Snapshot saved · See Report · ")+error,true);
+     else Finish(Exported(result));
     });
    });
   }
-  private void UpdateFormat(){record.Text=format.SelectedFormat==MacroFormat.XmlRazer?"ESTRAI XML · F8":"ESTRAI AMC · F8";}
   internal static MacroExportResult ExportSnapshot(WeaponSnapshot input,string selection,MacroFormat selected,out string parameters) {
    parameters=WeaponSnapshotIO.Save(input,MacroExport.OutputPath(selected,selection));
    return MacroExport.Save(selected,selection,delegate(string master){return NoFireGenerator.Convert(input,master,input.Sensitivity);});
   }
-  protected override void OnHandleCreated(EventArgs e) {
-   base.OnHandleCreated(e);if(!Native.RegisterHotKey(Handle,HotkeyId,0x4000,0x77))log.Text="F8 occupato. Usa il pulsante ESTRAI.";
+  private void ChooseTest() {
+   if(executionAmc!=null){SetExecutionTest(null);return;}
+   using(OpenFileDialog dlg=new OpenFileDialog()) {
+    dlg.Filter="AMC file to test (*.amc)|*.amc";
+    if(dlg.ShowDialog(this)==DialogResult.OK) {
+     try{SetExecutionTest(AmcInput.Load(dlg.FileName));}catch(Exception ex){Status(ex.Message,true);}
+    }
+   }
   }
-  protected override void OnHandleDestroyed(EventArgs e){Native.UnregisterHotKey(Handle,HotkeyId);base.OnHandleDestroyed(e);}
-  protected override void WndProc(ref Message message) {
-   if(message.Msg==0x0312&&message.WParam.ToInt32()==HotkeyId)Extract();base.WndProc(ref message);
+  internal void SetExecutionTest(AmcInput input) {
+   if(busy)return;
+   executionAmc=input;Sync();UpdateHint();
   }
-  protected override void Dispose(bool disposing) {
-   if(disposing&&monitor!=null){monitor.Stop();monitor.Dispose();monitor=null;}base.Dispose(disposing);
+  private void StopRecording() {
+   if(capture==null)return;
+   capture.StopRequested=true;primary.Enabled=false;Status("Stopping and saving the recording…");
+  }
+  private void Record() {
+   capture=new Recorder(folders[1],generate.Chosen,
+    delegate(string text){Ui.Post(this,delegate{Status(text);});},
+    delegate(GameIdentity identity){Ui.Post(this,delegate{SetIdentity(identity);});},executionAmc,SelectedFormat);
+   BeginOperation("Checking the local session…");
+   Thread worker=new Thread(delegate(){
+    CaptureResult result=null;string error=null;
+    try{result=capture.Run();}catch(Exception ex){Diagnostics.Record(ex);error=ex.Message;}
+    Ui.Post(this,delegate{
+     capture=null;
+     if(error!=null){Finish("See Report · "+error,true);return;}
+     if(result==null){Finish("Recording cancelled before the first shot.");return;}
+     string failure=result.ExecutionError??result.XmlError??result.AmcError;
+     string file=result.ExecutionReportPath??result.XmlPath??result.AmcPath;
+     string summary=result.Shots+" shots · "+result.Samples+" samples · Max gap "+
+      result.MaxGapMs.ToString("F2",CultureInfo.InvariantCulture)+" ms";
+     Finish(failure!=null?failure+" · "+summary:summary+" · "+(file==null?"CSV and JSON saved":"Saved "+Path.GetFileName(file)),failure!=null);
+    });
+   });
+   worker.IsBackground=true;worker.Name="RecoilLabs recorder";worker.Start();
+  }
+
+  private void ChooseFile() {
+   using(OpenFileDialog dlg=new OpenFileDialog()){
+    dlg.Filter="AMC and CS2 recording files (*.amc;*.zip;*.csv;*.json)|*.amc;*.zip;*.csv;*.json";
+    if(dlg.ShowDialog(this)==DialogResult.OK)LoadRecording(dlg.FileName);
+   }
+  }
+  private double SourceSensitivity() {
+   return snapshot!=null?snapshot.Sensitivity:amc!=null?amc.Sensitivity:data.Sensitivity;
+  }
+  internal void LoadRecording(string path) {
+   if(busy)return;
+   data=null;amc=null;snapshot=null;converterInfo="";fileText=Path.GetFileName(path);
+   original.Chosen=true;sourceSens.Text=customTarget="";
+   BeginOperation("Checking file…");
+   ThreadPool.QueueUserWorkItem(delegate(object state){
+    RecordingData recording=null;AmcInput macro=null;WeaponSnapshot input=null;int shots=0;string error=null;
+    try {
+     if(String.Equals(Path.GetExtension(path),".amc",StringComparison.OrdinalIgnoreCase))macro=AmcInput.Load(path);
+     else if(WeaponSnapshotIO.TryLoad(path,out input))shots=input.Native.MaxClip;
+     else {recording=RecordingIO.Load(path);shots=AmcConverter.Points(recording).Count;}
+    } catch(Exception ex){error=ex.Message;}
+    Ui.Post(this,delegate{
+     if(error!=null){Finish(error,true);return;}
+     snapshot=input;data=recording;amc=macro;
+     sourceSens.Text=Ui.Sens(SourceSensitivity());
+     customTarget=SourceSensitivity().ToString("0.000",CultureInfo.InvariantCulture);
+     if(snapshot!=null)converterInfo=DisplayWeapon(WeaponVariant.DisplayName(snapshot))+" · "+shots+" shots · Experimental model";
+     else if(amc!=null)converterInfo=DisplayWeapon(amc.WeaponName)+" · "+amc.MoveCommands+" moves · AMC";
+     else converterInfo=DisplayWeapon(data.WeaponName)+" · "+shots+" shots · "+(data.AutomaticIdentity?"Recorded sensitivity":"Legacy recording");
+     Finish(converterInfo);UpdateHint();
+    });
+   });
+  }
+  private void Export() {
+   if(!Loaded||busy)return;
+   double sens=SourceSensitivity();MacroFormat selected=SelectedFormat;
+   if(!DirectXml&&!original.Chosen&&!ConverterForm.TryTarget(target.Text,out sens)) {
+    Status("Enter a target sensitivity with a dot and three decimals, e.g. 1.250.",true);
+    target.Focus();target.SelectAll();return;
+   }
+   string output;
+   using(SaveFileDialog dlg=new SaveFileDialog()) {
+    dlg.Filter=selected==MacroFormat.XmlRazer?"Razer Synapse 4 (*.xml)|*.xml":"Bloody AMC (*.amc)|*.amc";
+    string name=snapshot!=null?NoFireGenerator.SuggestedFileName(snapshot,sens):
+     amc!=null?AmcConverter.SuggestedFileName(amc,sens):AmcConverter.SuggestedFileName(data,sens);
+    dlg.FileName=selected==MacroFormat.XmlRazer?Path.ChangeExtension(name,".xml"):name;
+    dlg.OverwritePrompt=true;
+    dlg.Title="Save export in the "+(selected==MacroFormat.XmlRazer?"XML":"AMC")+" subfolder";
+    if(dlg.ShowDialog(this)!=DialogResult.OK)return;
+    output=dlg.FileName;
+   }
+   BeginOperation("Saving export and report…");
+   ThreadPool.QueueUserWorkItem(delegate(object state){
+    MacroExportResult result=null;string error=null;
+    try{result=ConverterForm.ExportSelected(snapshot,amc,data,output,sens,selected);}
+    catch(Exception ex){Diagnostics.Record(ex);error=ex.Message;}
+    Ui.Post(this,delegate{Finish(error??Exported(result),error!=null);});
+   });
+  }
+ }
+ internal static class ConverterForm {
+  internal static bool TryTarget(string text,out double value) {
+   value=0;
+   return System.Text.RegularExpressions.Regex.IsMatch(text,@"^\d+\.\d{3}$") &&
+    Double.TryParse(text,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value) &&
+    IdentityReader.ValidSensitivity(value);
+  }
+  internal static AmcResult ExportMaster(WeaponSnapshot input,AmcInput macro,RecordingData recording,string output,double sens) {
+   return input!=null?NoFireGenerator.Convert(input,output,sens):macro!=null?AmcConverter.Smooth(macro,output,sens):AmcConverter.Convert(recording,output,sens);
+  }
+  internal static MacroExportResult ExportSelected(WeaponSnapshot input,AmcInput macro,RecordingData recording,string selection,double sens,MacroFormat selected) {
+   return MacroExport.Save(selected,selection,delegate(string master){return ExportMaster(input,macro,recording,master,sens);},
+    selected==MacroFormat.XmlRazer&&macro!=null?macro.SourcePath:null);
   }
  }
 }

@@ -24,7 +24,7 @@ namespace RecoilProbe {
   public string Provenance = "Assumed legacy constants, NOT read from this CS2 session. Current engine dynamics and first-shot latency are not verified.";
  }
  internal sealed class WeaponSnapshot {
-  public string Format = "CS2_NO_FIRE_V1", Version = "0.3.1", CreatedUtc, Weapon, SourcePath;
+  public string Format = "CS2_NO_FIRE_V1", Version = "0.3.9", CreatedUtc, Weapon, SourcePath;
   public int Build;
   public string SchemaCommit, VDataAddress, VDataPointerLocator = "weapon+0x388 candidate; validated against active entity name and stable values";
   public float Sensitivity;
@@ -42,52 +42,52 @@ namespace RecoilProbe {
   private static InvalidOperationException ParameterError(string reason,WeaponParameters p) {
    InvalidOperationException error=new InvalidOperationException(reason);
    StringBuilder values=new StringBuilder();
-   values.AppendLine("Nome VData: "+p.DesignerName);
-   values.AppendLine("ID arma: "+p.ItemDefinitionIndex.ToString(CultureInfo.InvariantCulture));
+   values.AppendLine("VData name: "+p.DesignerName);
+   values.AppendLine("Weapon ID: "+p.ItemDefinitionIndex.ToString(CultureInfo.InvariantCulture));
    values.AppendLine("Full-auto VData: "+(p.FullAuto?"true":"false"));
-   values.AppendLine("Proiettili per colpo: "+p.BulletsPerShot.ToString(CultureInfo.InvariantCulture));
-   values.AppendLine("Modalita' m_weaponMode: "+p.Mode.ToString(CultureInfo.InvariantCulture));
-   values.AppendLine("Silenziatore letto: "+(p.SilencerOn.HasValue?(p.SilencerOn.Value?"montato":"rimosso"):"non disponibile"));
-   values.AppendLine("Caricatore VData: "+p.MaxClip.ToString(CultureInfo.InvariantCulture));
-   values.AppendLine("Ciclo selezionato (s): "+p.CycleSeconds.ToString("R",CultureInfo.InvariantCulture));
-   values.AppendLine("Seed recoil: "+p.RecoilSeed.ToString(CultureInfo.InvariantCulture));
-   values.AppendLine("Angolo recoil: "+p.RecoilAngle.ToString("R",CultureInfo.InvariantCulture));
-   values.AppendLine("Varianza angolo: "+p.AngleVariance.ToString("R",CultureInfo.InvariantCulture));
-   values.AppendLine("Magnitudine recoil: "+p.RecoilMagnitude.ToString("R",CultureInfo.InvariantCulture));
-   values.AppendLine("Varianza magnitudine: "+p.MagnitudeVariance.ToString("R",CultureInfo.InvariantCulture));
+   values.AppendLine("Bullets per shot: "+p.BulletsPerShot.ToString(CultureInfo.InvariantCulture));
+   values.AppendLine("Firing mode (m_weaponMode): "+p.Mode.ToString(CultureInfo.InvariantCulture));
+   values.AppendLine("Silencer: "+(p.SilencerOn.HasValue?(p.SilencerOn.Value?"attached":"removed"):"unavailable"));
+   values.AppendLine("Magazine capacity (VData): "+p.MaxClip.ToString(CultureInfo.InvariantCulture));
+   values.AppendLine("Selected cycle (s): "+p.CycleSeconds.ToString("R",CultureInfo.InvariantCulture));
+   values.AppendLine("Recoil seed: "+p.RecoilSeed.ToString(CultureInfo.InvariantCulture));
+   values.AppendLine("Recoil angle: "+p.RecoilAngle.ToString("R",CultureInfo.InvariantCulture));
+   values.AppendLine("Angle variance: "+p.AngleVariance.ToString("R",CultureInfo.InvariantCulture));
+   values.AppendLine("Recoil magnitude: "+p.RecoilMagnitude.ToString("R",CultureInfo.InvariantCulture));
+   values.AppendLine("Magnitude variance: "+p.MagnitudeVariance.ToString("R",CultureInfo.InvariantCulture));
    error.Data["WeaponParameters"]=values.ToString();return error;
   }
   internal static void Validate(WeaponSnapshot data) {
    if(data==null||data.Format!="CS2_NO_FIRE_V1"||data.Native==null||data.Model==null)
-    throw new InvalidOperationException("Snapshot estrazione assente o formato non supportato.");
+    throw new InvalidOperationException("Missing extraction snapshot or unsupported file format.");
    WeaponParameters p=data.Native;NoFireModel m=data.Model;
-   if(data.Build!=Layout.TargetBuild||data.SchemaCommit!=Layout.SourceCommit)
-    throw new InvalidOperationException("Snapshot di una build/layout non supportata.");
+   if(!Layout.SupportsSnapshot(data.Build,data.SchemaCommit))
+    throw new InvalidOperationException("Unsupported snapshot build or layout.");
    string weapon=WeaponCatalog.Name(p.ItemDefinitionIndex);
    if(data.Weapon!=weapon||String.IsNullOrEmpty(p.DesignerName)||
     !p.DesignerName.StartsWith("weapon_",StringComparison.Ordinal)||p.DesignerName.Length>80)
-    throw new InvalidOperationException("Identita' arma incoerente nello snapshot.");
+    throw new InvalidOperationException("Inconsistent weapon identity in the snapshot.");
    if((p.ItemDefinitionIndex==60||p.ItemDefinitionIndex==23)&&
     !WeaponVDataIdentity.Matches(p.ItemDefinitionIndex,p.DesignerName,p.DesignerName))
-    throw ParameterError("Nome VData incompatibile con la variante dell'arma nello snapshot.",p);
+    throw ParameterError("The VData name does not match the weapon variant in the snapshot.",p);
    if(!WeaponCatalog.IsFullAuto(p.ItemDefinitionIndex))
-    throw ParameterError("Prova senza sparare: ID arma "+p.ItemDefinitionIndex+" non supportato come full-auto.",p);
+    throw ParameterError("No-fire extraction does not support weapon ID "+p.ItemDefinitionIndex+" in full-auto mode.",p);
    if(!p.FullAuto)
-    throw ParameterError("Prova senza sparare: FullAuto=false nei VData dell'arma.",p);
+    throw ParameterError("No-fire extraction requires a fully automatic weapon. Weapon VData reports FullAuto=false.",p);
    if(p.BulletsPerShot!=1)
-    throw ParameterError("Prova senza sparare: proiettili per colpo="+p.BulletsPerShot+"; richiesto 1.",p);
+    throw ParameterError("No-fire extraction found bullets per shot="+p.BulletsPerShot+". Exactly one is required.",p);
    if(!SupportedMode(p))
-    throw ParameterError("Prova senza sparare: m_weaponMode="+p.Mode+" non supportato per ID arma "+
-     p.ItemDefinitionIndex+". Modalita' 1 ammessa solo per M4A1-S (ID 60, VData silenziata).",p);
+    throw ParameterError("No-fire extraction found m_weaponMode="+p.Mode+" for weapon ID "+
+     p.ItemDefinitionIndex+". Mode 1 is only valid for the M4A1-S (ID 60, silenced VData).",p);
    if(p.ItemDefinitionIndex==60&&p.SilencerOn.HasValue&&p.SilencerOn.Value!=(p.Mode==1))
-    throw ParameterError("M4A1-S: stato silenziatore e modalita' non concordano. Attendi la fine dell'animazione e ripeti F8.",p);
+    throw ParameterError("The M4A1-S silencer state and firing mode disagree. Wait for the animation to finish and press F8 again.",p);
    if(p.MaxClip<2||p.MaxClip>200||!Finite(p.CycleSeconds)||p.CycleSeconds<0.02||p.CycleSeconds>0.5||
     p.MaxClip*(double)p.CycleSeconds>20||p.RecoilSeed<0)
-    throw ParameterError("Capacita', ciclo o seed dell'arma non plausibili.",p);
+    throw ParameterError("Unexpected magazine capacity, cycle or weapon seed.",p);
    if(!Finite(p.RecoilAngle)||Math.Abs(p.RecoilAngle)>180||!Finite(p.AngleVariance)||p.AngleVariance<0||p.AngleVariance>180||
     !Finite(p.RecoilMagnitude)||p.RecoilMagnitude<=0||p.RecoilMagnitude>200||!Finite(p.MagnitudeVariance)||
     p.MagnitudeVariance<0||p.MagnitudeVariance>p.RecoilMagnitude)
-    throw ParameterError("Parametri recoil VData fuori scala.",p);
+    throw ParameterError("VData recoil parameters are out of range.",p);
    if(!IdentityReader.ValidSensitivity(data.Sensitivity)||m.Algorithm!="SOURCE_LEGACY_EXPERIMENTAL_V1"||m.TableLength!=64||
     m.SuppressionShots<0||m.SuppressionShots>64||!Finite(m.SuppressionFactor)||m.SuppressionFactor<0||m.SuppressionFactor>1||
     !Finite(m.Variance)||m.Variance<0||m.Variance>1||!Finite(m.MousePitch)||m.MousePitch<0.001||m.MousePitch>1||
@@ -95,21 +95,21 @@ namespace RecoilProbe {
     !Finite(m.AngleExponentialDecay)||m.AngleExponentialDecay<0||m.AngleExponentialDecay>100||
     !Finite(m.AngleLinearDecay)||m.AngleLinearDecay<0||m.AngleLinearDecay>100||!Finite(m.VelocityDecay)||
     m.VelocityDecay<0||m.VelocityDecay>100||m.IntegrationStepSeconds!=1.0/128)
-    throw new InvalidOperationException("Sensibilita' o ipotesi del modello non valide.");
+    throw new InvalidOperationException("Invalid sensitivity or model assumptions.");
    // Input JSON is editable: never accept an imported assertion of algorithm verification.
    data.CurrentEngineAlgorithmVerified=false;
   }
   internal static WeaponParameters ReadParameters(ReadMemory memory,long weapon,string expectedName,int definition) {
-   long vdata=memory.NamedPointer(weapon+Layout.WeaponVData,"VData arma (candidato +0x388)");
-   long name=memory.NamedPointer(vdata+Layout.VDataName,"Nome VData arma");
+   long vdata=memory.NamedPointer(weapon+Layout.WeaponVData,"Weapon VData (candidate +0x388)");
+   long name=memory.NamedPointer(vdata+Layout.VDataName,"Weapon VData name");
    string actual=IdentityReader.ReadName(memory,name);
    if(!WeaponVDataIdentity.Matches(definition,expectedName,actual))
-    throw new InvalidOperationException("VData non validata: nome '"+actual+"' incompatibile con entita' '"+expectedName+"' e ID arma "+definition+".");
+    throw new InvalidOperationException("VData validation failed. Name '"+actual+"' does not match entity '"+expectedName+"' and weapon ID "+definition+".");
    byte full=memory.Byte(vdata+Layout.VDataFullAuto);
-   if(full>1)throw new InvalidOperationException("Flag full-auto VData non valido: "+full+" (ID arma "+definition+", VData "+actual+").");
+   if(full>1)throw new InvalidOperationException("Invalid full-auto flag in VData: "+full+" (weapon ID "+definition+", VData "+actual+").");
    int mode=memory.Int(weapon+Layout.WeaponMode);
-   if(mode<0||mode>1)throw new InvalidOperationException("Modalita' m_weaponMode non valida: "+mode+
-    " (ID arma "+definition+", VData "+actual+"); ammessi indici 0 e 1.");
+   if(mode<0||mode>1)throw new InvalidOperationException("Invalid firing mode (m_weaponMode): "+mode+
+    " (weapon ID "+definition+", VData "+actual+"). Only 0 and 1 are supported.");
    // CFiringModeFloat contains two float32 values. Select the live mode for every mode-dependent field.
    int modeOffset=mode*sizeof(float);
    return new WeaponParameters {DesignerName=actual,ItemDefinitionIndex=definition,
@@ -124,10 +124,10 @@ namespace RecoilProbe {
   private static void Idle(Game game,GameIdentity identity) {
    float index=game.Memory.Float(identity.WeaponAddress+Layout.WeaponRecoilIndexFloat);
    if(identity.Scoped||identity.Ammo<2||game.Memory.Byte(identity.WeaponAddress+Layout.WeaponBurst)!=0)
-    throw new InvalidOperationException("Togli zoom/burst ed equipaggia un'arma automatica carica.");
+    throw new InvalidOperationException("Turn off zoom and burst mode, then equip a loaded automatic weapon.");
    if((Native.GetAsyncKeyState(1)&0x8000)!=0||!Finite(index)||index<0||index>0.001||
     game.Memory.Int(game.Pawn+Layout.ShotsFired)!=0||game.Memory.Byte(identity.WeaponAddress+Layout.WeaponReloading)!=0)
-    throw new InvalidOperationException("Non sparare: attendi il reset recoil e la fine della ricarica, poi premi F8.");
+    throw new InvalidOperationException("Wait for recoil to reset and reloading to finish, then press F8 without firing.");
   }
   internal static WeaponSnapshot Extract(Game game) {
    try {return ExtractStable(game);}
@@ -138,7 +138,7 @@ namespace RecoilProbe {
    bool localServer=false;
    foreach(ProcessModule module in game.Process.Modules)
     if(String.Equals(module.ModuleName,"server.dll",StringComparison.OrdinalIgnoreCase))localServer=true;
-   if(!localServer)throw new InvalidOperationException("Modulo server locale non trovato. Apri una mappa offline in questo processo CS2.");
+   if(!localServer)throw new InvalidOperationException("Local server module missing. Load an offline practice map in this CS2 instance.");
    GameIdentity before=game.ReadIdentity();Idle(game,before);
    WeaponParameters p=ReadParameters(game.Memory,before.WeaponAddress,before.DesignerName,before.ItemDefinitionIndex);
    long pointer=game.Memory.Pointer(before.WeaponAddress+Layout.WeaponVData);
@@ -146,14 +146,14 @@ namespace RecoilProbe {
     Weapon=before.WeaponName,Sensitivity=before.Sensitivity,Build=game.Build,SchemaCommit=Layout.SourceCommit,
     Native=p,NativeParametersRead=true,VDataAddress="0x"+pointer.ToString("X",CultureInfo.InvariantCulture)};
    Validate(data);
-   if(before.Ammo!=p.MaxClip)throw new InvalidOperationException("Ricarica completamente l'arma: il generatore parte da un caricatore pieno.");
+   if(before.Ammo!=p.MaxClip)throw new InvalidOperationException("Reload the weapon fully. Extraction requires a full magazine.");
    WeaponParameters second=ReadParameters(game.Memory,before.WeaponAddress,before.DesignerName,before.ItemDefinitionIndex);
    game.VerifySession();GameIdentity after=game.ReadIdentity();Idle(game,after);
    if(before.WeaponHandle!=after.WeaponHandle||before.WeaponAddress!=after.WeaponAddress||
     before.Sensitivity!=after.Sensitivity||before.Ammo!=after.Ammo||
     pointer!=game.Memory.Pointer(after.WeaponAddress+Layout.WeaponVData)||
     RecordingIO.Serializer().Serialize(p)!=RecordingIO.Serializer().Serialize(second))
-    throw new InvalidOperationException("Arma o parametri cambiati durante l'estrazione. Ripeti F8.");
+    throw new InvalidOperationException("The weapon or its parameters changed during extraction. Press F8 again.");
    return data;
   }
  }
@@ -162,7 +162,7 @@ namespace RecoilProbe {
   private int seed,shuffleValue;
   private readonly int[] shuffle=new int[32];
   internal LegacyRecoilRandom(int value) {
-   if(value<0)throw new InvalidOperationException("Seed negativo non supportato.");
+   if(value<0)throw new InvalidOperationException("Negative seeds are not supported.");
    seed=-value;
   }
   private void AdvanceSeed() {
@@ -224,7 +224,7 @@ namespace RecoilProbe {
    return shots;
   }
   internal static AmcResult Convert(WeaponSnapshot data,string output,double sensitivity) {
-   if(!IdentityReader.ValidSensitivity(sensitivity))throw new InvalidOperationException("Sensibilita' destinazione non valida.");
+   if(!IdentityReader.ValidSensitivity(sensitivity))throw new InvalidOperationException("Invalid target sensitivity.");
    List<ReconstructedShot> shots=Reconstruct(data);NoFireModel m=data.Model;
    AmcResult result=new AmcResult {Weapon=WeaponVariant.ExportName(data),Shots=shots.Count,SourceSensitivity=data.Sensitivity,
     TargetSensitivity=sensitivity,SourcePath=data.SourcePath,SourceKind="CS2_VDATA_NO_FIRE_EXPERIMENTAL",
@@ -274,7 +274,7 @@ namespace RecoilProbe {
   }
   internal static string Save(WeaponSnapshot data,string amcPath) {
    WeaponDataReader.Validate(data);string path=Path.ChangeExtension(Path.GetFullPath(amcPath),".recoil.json");
-   if(File.Exists(path))throw new InvalidOperationException("Parametri gia' salvati. Scegli un nome nuovo.");
+   if(File.Exists(path))throw new InvalidOperationException("A parameter file already exists. Choose a new name.");
    Directory.CreateDirectory(Path.GetDirectoryName(path));
    using(FileStream stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write))
    using(StreamWriter writer=new StreamWriter(stream,new UTF8Encoding(false)))writer.Write(RecordingIO.Serializer().Serialize(data));

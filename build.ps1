@@ -8,7 +8,7 @@ $buildOutput = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     [System.IO.Path]::GetFullPath($OutputDirectory)
 } else { [System.IO.Path]::GetFullPath((Join-Path $buildRoot $OutputDirectory)) }
 [void][System.IO.Directory]::CreateDirectory($buildOutput)
-$buildExeName = 'CS2_Recoil_Pattern_Reader_And_Recorder_V0.3.8.exe'
+$buildExeName = 'CS2_Recoil_Pattern_Reader_And_Recorder_V0.3.9.exe'
 $buildExe = Join-Path $buildOutput $buildExeName
 $buildReferences = @('/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll',
     '/r:System.Windows.Forms.dll','/r:System.Management.dll','/r:System.Web.Extensions.dll',
@@ -16,6 +16,7 @@ $buildReferences = @('/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll
 $buildArguments = @('/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+',
     ('/out:' + $buildExe)) + $buildReferences + @(
     (Join-Path $buildRoot 'src/Program.cs'), (Join-Path $buildRoot 'src/Layout.cs'),
+    (Join-Path $buildRoot 'src/Skin.cs'), (Join-Path $buildRoot 'src/MainPaint.cs'), (Join-Path $buildRoot 'src/BuildInfo.cs'),
     (Join-Path $buildRoot 'src/GameIdentity.cs'), (Join-Path $buildRoot 'src/SessionRules.cs'),
     (Join-Path $buildRoot 'src/RecordingIO.cs'),
     (Join-Path $buildRoot 'src/NoFireGenerator.cs'), (Join-Path $buildRoot 'src/ExtractorForm.cs'),
@@ -34,7 +35,7 @@ $buildTestArguments = @('/nologo','/codepage:65001','/target:exe','/platform:x64
 & $buildCompiler @buildTestArguments
 if ($LASTEXITCODE -ne 0) { throw 'Check compilation failed.' }
 $buildPreview = Join-Path $buildOutput 'UI_PREVIEW.png'
-& $buildTest $buildExe $buildPreview | Tee-Object -FilePath (Join-Path $buildOutput 'VERIFY.txt')
+& $buildTest $buildExe $buildPreview | Tee-Object -FilePath (Join-Path $buildOutput 'SMOKE_VERIFY.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Windows checks failed.' }
 
 $buildCore = Join-Path $buildOutput 'CoreChecks.exe'
@@ -49,23 +50,24 @@ $buildCoreOutput = Join-Path $buildOutput 'ConversionChecks'
 & $buildCore (Join-Path $buildRoot 'tests/fixtures') $buildCoreOutput |
     Tee-Object -FilePath (Join-Path $buildOutput 'CONVERSION_VERIFY.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Conversion regression checks failed.' }
-Get-Content -LiteralPath (Join-Path $buildOutput 'CONVERSION_VERIFY.txt') |
-    Add-Content -LiteralPath (Join-Path $buildOutput 'VERIFY.txt') -Encoding UTF8
-Copy-Item -LiteralPath (Join-Path $buildCoreOutput 'UI_CONVERTER.png') -Destination $buildOutput -Force
-Copy-Item -LiteralPath (Join-Path $buildCoreOutput 'UI_CONVERTER_AMC.png') -Destination $buildOutput -Force
-Copy-Item -LiteralPath (Join-Path $buildCoreOutput 'UI_CONVERTER_NO_FIRE.png') -Destination $buildOutput -Force
-Copy-Item -LiteralPath (Join-Path $buildCoreOutput 'UI_RECORDER.png') -Destination $buildOutput -Force
+$buildLogs = @((Join-Path $buildOutput 'SMOKE_VERIFY.txt'), (Join-Path $buildOutput 'CONVERSION_VERIFY.txt'))
+Get-Content -LiteralPath $buildLogs | Set-Content -LiteralPath (Join-Path $buildOutput 'VERIFY.txt') -Encoding UTF8
+$buildScreens = @('UI_CONVERTER.png','UI_CONVERTER_AMC.png','UI_CONVERTER_NO_FIRE.png',
+    'UI_CONVERTER_RECORDING.png','UI_RECORDER.png')
+foreach ($buildItem in $buildScreens) {
+    Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildOutput -Force
+}
 
-$buildPackage = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.8_FULL'
+$buildPackage = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.9_FULL'
 [void][System.IO.Directory]::CreateDirectory($buildPackage)
 Copy-Item -LiteralPath $buildExe -Destination $buildPackage -Force
-foreach ($buildItem in @('Avvia.cmd','LEGGIMI.txt','a2x-LICENSE.txt','README.md','ANALISI_AK47.md')) {
+foreach ($buildItem in @('Launch.cmd','QuickStart.txt','a2x-LICENSE.txt','README.md')) {
     Copy-Item -LiteralPath (Join-Path $buildRoot $buildItem) -Destination $buildPackage -Force
 }
-foreach ($buildItem in @('VERIFY.txt','UI_PREVIEW.png','UI_CONVERTER.png','UI_CONVERTER_AMC.png','UI_CONVERTER_NO_FIRE.png','UI_RECORDER.png')) {
+foreach ($buildItem in (@('VERIFY.txt','UI_PREVIEW.png') + $buildScreens)) {
     Copy-Item -LiteralPath (Join-Path $buildOutput $buildItem) -Destination $buildPackage -Force
 }
-$buildExample = Join-Path $buildPackage 'AMC/Esempio_AK47'
+$buildExample = Join-Path $buildPackage 'AMC/Example_AK47'
 [void][System.IO.Directory]::CreateDirectory($buildExample)
 foreach ($buildItem in @('AK47_FIXTURE_TEST.amc','AK47_FIXTURE_TEST.report.json')) {
     Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildExample -Force
@@ -76,7 +78,7 @@ foreach ($buildItem in @('AK47_SENS_1.250_SMOOTH_10MS.amc','AK47_SENS_1.250_SMOO
     Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildUserAmc -Force
     Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildOutput -Force
 }
-$buildNoFire = Join-Path $buildPackage 'AMC/Esempio_NoFire_SINTETICO'
+$buildNoFire = Join-Path $buildPackage 'AMC/Example_NoFire_Synthetic'
 [void][System.IO.Directory]::CreateDirectory($buildNoFire)
 foreach ($buildItem in @('AK47_NO_FIRE_SYNTHETIC_TEST.amc','AK47_NO_FIRE_SYNTHETIC_TEST.report.json','AK47_NO_FIRE_SYNTHETIC_TEST.recoil.json')) {
     Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildNoFire -Force
@@ -95,55 +97,25 @@ $buildSource = Join-Path $buildPackage 'Source'
 foreach ($buildItem in @('src','tests','.github')) {
     Copy-Item -LiteralPath (Join-Path $buildRoot $buildItem) -Destination $buildSource -Recurse -Force
 }
-foreach ($buildItem in @('build.ps1','Avvia.cmd','LEGGIMI.txt','a2x-LICENSE.txt','README.md','ANALISI_AK47.md','.gitignore','.gitattributes')) {
+foreach ($buildItem in @('build.ps1','Launch.cmd','QuickStart.txt','a2x-LICENSE.txt','README.md','.gitignore','.gitattributes')) {
     Copy-Item -LiteralPath (Join-Path $buildRoot $buildItem) -Destination $buildSource -Force
 }
 $buildCommit = if ([string]::IsNullOrWhiteSpace($env:GITHUB_SHA)) { 'local build' } else { $env:GITHUB_SHA }
 $buildInfo = @(
-    'CS2 Recoil Pattern Reader And Recorder V0.3.8 EXPERIMENTAL',
-    ('Commit: ' + $buildCommit),
-    ('UTC: ' + [DateTime]::UtcNow.ToString('o')),
-    'Platform: Windows x64, .NET Framework',
-    'Target engine build: 14190',
-    'Pinned dump: sezzyaep/CS2-OFFSETS fa24ed457f096f519d2cdbb95db55f4b7bc5c6df',
-    'Client schema cross-checked against spotted-wtf/CS2-OFFSETS 35cb4039861708501bd2cf72850036575c56cbd6',
-    'Sensitivity, pawn, controller and view-angle globals updated; pawn eye-angle field moved to 0x3600',
-    'Conflicting dwGameRules globals excluded: exact named cs_gamerules entity and schema m_pGameRules used instead',
-    'Rules pointer and entity identity revalidated before session checks; invalid, stale or ambiguous rules rejected',
-    'Rules resolver and preserved Valve/session guards tested only in allocated test-process memory',
-    'AMC/XML exporters, generation model, weapon variants and timing source identical to V0.3.7',
-    'M4A1-S entity/VData name alias accepted only for item definition 60; silenced VData required',
-    'Reported M4A1-S name mismatch reproduced in test memory; wrong IDs/names rejected and selected XML extraction tested',
-    'M4A1-S mode 1 accepted only for ID 60 and silenced VData; mode 0 behavior preserved',
-    'Cycle and four recoil fields select the active index from two-float CFiringModeFloat; raw mode preserved',
-    'Native tests cover both firing variants and complete AMC/XML extraction with JSON reimport',
-    'Validation failures identify the exact condition and retain actual weapon parameters in the diagnostic',
-    'RNG/model and AMC command construction unchanged; reader validation, variant labels and diagnostics updated',
-    'M4A1-S mounted/removed silencer state read from pinned m_bSilencerOn; mode and flag must agree',
-    'M4A1-S output names/descriptions distinguish both variants; command construction and timing unchanged',
-    'New nullable SilencerOn metadata preserves compatibility with previous JSON snapshots',
-    'MP5-SD MP7 entity/MP5 VData alias accepted only for ID 23; MP7 ID 33 cannot substitute variant parameters',
-    'Native tests cover M4A1-S profiles and reported MP5-SD alias through AMC/XML extraction and JSON reimport',
-    'No-fire VData extraction tested only against allocated test-process memory; live CS2 VData: NOT TESTED',
-    'No-fire legacy reconstruction and AMC export tested for simulated shot anchors, moderate 10ms output and JSON reimport',
-    'AMC command construction/converter unchanged from V0.3.2; existing 1ms/MoveR convention preserved',
-    'Exclusive AMC/XML selector controls main F8, converter and recorder; XML-only uses an unchanged temporary AMC master',
-    'Selected-format extraction/conversion, XML-only output and master cleanup tested end-to-end without live CS2',
-    'Synapse 4 XML: cumulative relative buffers, raw AMC Delay + 1ms per MoveR, release delay preserved, no anti-repeat tail',
-    'User M249 calibration verified in game by user: 765 moves, X+25 Y+448, 7155+765=7920ms movement plus 79ms to release',
-    'New exporter compared against attached golden XML; original M249 AMC could not be materialized here (403)',
-    'Golden-derived AMC fixture reconstructs commands from verified XML, not original AMC bytes',
-    'Timing-only correction preserves X/Y and native/model anchors; live CS2 accuracy: NOT TESTED',
-    'Current-engine RNG, decay, scale, first-shot latency and resulting trajectory: NOT VERIFIED',
-    'AMC execution fitting tested on synthetic quantized traces; real Bloody execution: NOT TESTED',
-    'Live weapon/sensitivity detection and recoil compensation: NOT TESTED'
+    'RecoilLabs 0.3.9 | Windows x64 | .NET Framework',
+    ('Source revision: ' + $buildCommit),
+    ('Built at UTC: ' + [DateTime]::UtcNow.ToString('o')),
+    'Target CS2 build: 14202',
+    'Layout: spotted-wtf/CS2-OFFSETS bcbbb184af18846dff8b29abe73db60d27d34038',
+    'Checks: UI, local test memory, recorded and synthetic fixtures. See VERIFY.txt.',
+    'Live CS2, device playback and shot accuracy remain unverified.'
 )
 $buildInfo | Set-Content -LiteralPath (Join-Path $buildPackage 'BUILD_INFO.txt') -Encoding UTF8
 $buildHash = (Get-FileHash -LiteralPath $buildExe -Algorithm SHA256).Hash
 ($buildHash + '  ' + $buildExeName) | Set-Content -LiteralPath (Join-Path $buildPackage 'SHA256.txt') -Encoding ASCII
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$buildZip = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.8_FULL.zip'
+$buildZip = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.9_FULL.zip'
 if (Test-Path -LiteralPath $buildZip) { throw 'ZIP already exists; choose a fresh output directory.' }
 Add-Type -AssemblyName System.IO.Compression
 $buildStream = [System.IO.File]::Open($buildZip, [System.IO.FileMode]::CreateNew)
@@ -164,9 +136,11 @@ try {
     foreach ($buildEntry in $buildZipCheck.Entries) {
         if ($buildEntry.FullName.Contains('\')) { throw 'Nonstandard ZIP path separator.' }
     }
-    if ($null -eq $buildZipCheck.GetEntry('Source/.github/workflows/build-windows.yml') -or
-        $null -eq $buildZipCheck.GetEntry('Source/src/Program.cs')) {
-        throw 'Source files missing from ZIP.'
+    foreach ($buildRequired in @($buildExeName,'Launch.cmd','QuickStart.txt','UI_CONVERTER_RECORDING.png',
+        'Source/.github/workflows/build-windows.yml','Source/src/Program.cs','Source/src/Skin.cs','Source/src/BuildInfo.cs')) {
+        if ($null -eq $buildZipCheck.GetEntry($buildRequired)) {
+            throw ('Missing ZIP entry: ' + $buildRequired)
+        }
     }
 } finally { $buildZipCheck.Dispose() }
 Write-Host ('EXE: ' + $buildExe)

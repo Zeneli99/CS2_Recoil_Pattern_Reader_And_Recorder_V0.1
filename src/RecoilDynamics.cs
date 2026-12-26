@@ -74,7 +74,7 @@ namespace RecoilProbe {
   }
   internal static RecoilDynamicsFit Fit(List<RecoilPoint> points) {
    if(points==null||points.Count<5)
-    throw new InvalidOperationException("Servono almeno cinque colpi per ricostruire la dinamica interna del recoil.");
+    throw new InvalidOperationException("At least five shots are required to reconstruct internal recoil dynamics.");
    RecoilDynamicsFit best=null;
    for(double exponential=4;exponential<=14.0001;exponential+=1)
     for(double linear=8;linear<=30.0001;linear+=2)
@@ -94,25 +94,25 @@ namespace RecoilProbe {
     }
    }
    if(best==null||!Finite(best.RootMeanSquareResidualDegrees)||!Finite(best.MaximumResidualDegrees))
-    throw new InvalidOperationException("Dinamica del recoil non calcolabile.");
+    throw new InvalidOperationException("Could not calculate recoil dynamics.");
    best.SearchBoundaryReached=best.ExponentialDecayPerSecond<=4.001||best.ExponentialDecayPerSecond>=13.999||
     best.LinearDecayDegreesPerSecond<=8.001||best.LinearDecayDegreesPerSecond>=29.999||
     best.VelocityDecayPerSecond<=1.001||best.VelocityDecayPerSecond>=7.999;
    if(best.SearchBoundaryReached)
-    throw new InvalidOperationException("Dinamica recoil fuori dai limiti verificabili. Conserva CSV/JSON e ripeti lo spray.");
+    throw new InvalidOperationException("Recoil dynamics are outside the verifiable range. Keep the CSV and JSON files and repeat the spray.");
    if(best.RootMeanSquareResidualDegrees>0.03||best.MaximumResidualDegrees>0.08)
-    throw new InvalidOperationException("Lo stato interno non ricostruisce i punti dello spray con precisione sufficiente. Conserva CSV/JSON.");
+    throw new InvalidOperationException("The reconstructed shot positions are too far from the recorded positions. Keep the CSV and JSON files.");
    return best;
   }
   internal static void EvaluateRaw(RecoilPoint from,double seconds,double exponential,double linear,
    double velocityDecay,out double pitch,out double yaw) {
-   if(from==null)throw new InvalidOperationException("Stato recoil assente.");
+   if(from==null)throw new InvalidOperationException("Missing recoil state.");
    State state=Advance(from,seconds,exponential,linear,velocityDecay);
    pitch=state.Pitch;yaw=state.Yaw;
   }
   internal static void EvaluateCorrected(RecoilPoint from,RecoilPoint to,double fraction,
    RecoilDynamicsFit fit,out double pitch,out double yaw) {
-   if(from==null||to==null||fit==null)throw new InvalidOperationException("Stato recoil incompleto.");
+   if(from==null||to==null||fit==null)throw new InvalidOperationException("Incomplete recoil state.");
    double f=Math.Max(0,Math.Min(1,fraction));
    double total=(to.Tick-from.Tick)/64.0;
    State value=Advance(from,total*f,fit.ExponentialDecayPerSecond,

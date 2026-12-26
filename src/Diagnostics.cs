@@ -10,8 +10,8 @@ namespace RecoilProbe {
   internal readonly long Address;
   internal readonly long? Value;
   internal MemoryFieldException(string field,long address,long? value,Exception inner)
-   :base(field+": "+(value.HasValue?(value.Value==0?"puntatore non disponibile.":"puntatore non valido."):
-    "lettura non riuscita."),inner) {
+   :base(field+": "+(value.HasValue?(value.Value==0?"pointer unavailable.":"invalid pointer."):
+    "read failed."),inner) {
    Field=field;Address=address;Value=value;
   }
  }
@@ -27,28 +27,28 @@ namespace RecoilProbe {
    lock(gate) {
     if(Object.ReferenceEquals(previous,error))return;
     string key=error.GetType().FullName+"|"+error.Message+"|"+context;
-    if(key==previousKey && (DateTime.UtcNow-previousTime).TotalSeconds<10)return;
+    if(key==previousKey && (DateTime.UtcNow-previousTime).TotalSeconds<10 && File.Exists(LastPath)){previous=error;return;}
     previous=error;previousKey=key;previousTime=DateTime.UtcNow;
     StringBuilder report=new StringBuilder();
-    report.AppendLine("CS2 NO-FIRE V0.3.8 SPERIMENTALE - DIAGNOSTICA");
+    report.AppendLine("RecoilLabs V0.3.9 - CS2 DIAGNOSTICS");
     report.AppendLine("UTC: "+DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));
-    report.AppendLine("Il report viene salvato sul PC; non viene inviato automaticamente.");
-    report.AppendLine("Layout: "+Layout.TargetBuild+"; fonte "+Layout.SourceCommit);
+    report.AppendLine("Saved locally. This report is never sent automatically.");
+    report.AppendLine("Layout: "+Layout.TargetBuild+" / source "+Layout.SourceCommit);
     if(!String.IsNullOrEmpty(context))report.AppendLine(context);
-    report.AppendLine();report.AppendLine("ERRORE: "+error.Message);
+    report.AppendLine();report.AppendLine("ERROR: "+error.Message);
     MemoryFieldException memory=error as MemoryFieldException;
     if(memory!=null) {
-     report.AppendLine("Campo: "+memory.Field);
-     report.AppendLine("Indirizzo letto: 0x"+memory.Address.ToString("X",CultureInfo.InvariantCulture));
-     report.AppendLine("Valore: "+(memory.Value.HasValue?
-      "0x"+memory.Value.Value.ToString("X",CultureInfo.InvariantCulture):"lettura incompleta"));
+     report.AppendLine("Field: "+memory.Field);
+     report.AppendLine("Address: 0x"+memory.Address.ToString("X",CultureInfo.InvariantCulture));
+     report.AppendLine("Value: "+(memory.Value.HasValue?
+      "0x"+memory.Value.Value.ToString("X",CultureInfo.InvariantCulture):"incomplete read"));
     }
     if(error.Data.Contains("WeaponParameters")) {
-     report.AppendLine();report.AppendLine("PARAMETRI ARMA LETTI");
+     report.AppendLine();report.AppendLine("WEAPON PARAMETERS");
      report.AppendLine(Convert.ToString(error.Data["WeaponParameters"],CultureInfo.InvariantCulture));
     }
-    if(!String.IsNullOrEmpty(pointerTrace)){report.AppendLine();report.AppendLine("PUNTATORI LETTI");report.AppendLine(pointerTrace);}
-    report.AppendLine();report.AppendLine("DETTAGLIO");report.AppendLine(error.ToString());
+    if(!String.IsNullOrEmpty(pointerTrace)){report.AppendLine();report.AppendLine("POINTER TRACE");report.AppendLine(pointerTrace);}
+    report.AppendLine();report.AppendLine("DETAILS");report.AppendLine(error.ToString());
     if(!Save(ReportDirectory,report.ToString())) {
      Save(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CS2RecoilProbe"),
       report.ToString());
@@ -59,14 +59,14 @@ namespace RecoilProbe {
   private static bool Save(string folder,string text) {
    try {
     Directory.CreateDirectory(folder);
-    string path=Path.Combine(folder,"Diagnostica_CS2.txt");
+    string path=Path.Combine(folder,"CS2_Diagnostics.txt");
     File.WriteAllText(path,text,new UTF8Encoding(true));LastPath=path;return true;
    }catch(Exception){return false;}
   }
   internal static void Open() {
    string path;lock(gate){path=LastPath;}
    if(path==null||!File.Exists(path))
-    throw new InvalidOperationException("Nessun report ancora disponibile. Premi F8 per riprodurre il problema.");
+    throw new InvalidOperationException("No diagnostic report yet. Press F8 to reproduce the issue.");
    Process.Start(path);
   }
  }

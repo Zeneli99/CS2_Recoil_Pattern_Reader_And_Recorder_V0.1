@@ -2,3 +2,6 @@ dist/
 *.user
 *.suo
 Registrazioni/
+Recordings/
+Extractions/
+CS2_Diagnostics.txt
