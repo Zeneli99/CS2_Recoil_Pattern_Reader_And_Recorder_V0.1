@@ -24,7 +24,7 @@ namespace RecoilProbe {
   public string Provenance = "Assumed legacy constants, NOT read from this CS2 session. Current engine dynamics and first-shot latency are not verified.";
  }
  internal sealed class WeaponSnapshot {
-  public string Format = "CS2_NO_FIRE_V1", Version = "0.3.9", CreatedUtc, Weapon, SourcePath;
+  public string Format = "CS2_NO_FIRE_V1", Version = "0.3.10", CreatedUtc, Weapon, SourcePath;
   public int Build;
   public string SchemaCommit, VDataAddress, VDataPointerLocator = "weapon+0x388 candidate; validated against active entity name and stable values";
   public float Sensitivity;

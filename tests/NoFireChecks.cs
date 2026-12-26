@@ -37,7 +37,7 @@ internal static class NoFireChecks {
    "No-fire JSON roundtrip preserves native inputs separately from model assumptions");
   check(!loaded.NativeParametersRead&&!loaded.CurrentEngineAlgorithmVerified,
    "Synthetic inputs do not claim live extraction or current engine verification");
-  check(loaded.Version=="0.3.9"&&loaded.Build==14202&&loaded.SchemaCommit==Layout.SourceCommit,
+  check(loaded.Version=="0.3.10"&&loaded.Build==14202&&loaded.SchemaCommit==Layout.SourceCommit,
    "New parameter files identify the current app and layout");
   WeaponSnapshot old=Example(),oldLoaded;
   old.Version="0.3.8";old.Build=14190;old.SchemaCommit="fa24ed457f096f519d2cdbb95db55f4b7bc5c6df";
@@ -50,7 +50,7 @@ internal static class NoFireChecks {
   string mismatchedPath=Path.Combine(output,"MISMATCHED_038.recoil.json");
   File.WriteAllText(mismatchedPath,RecordingIO.Serializer().Serialize(old));
   reject(delegate{WeaponSnapshot ignored;WeaponSnapshotIO.TryLoad(mismatchedPath,out ignored);},
-   "Offline importer rejects a V0.3.8 build paired with a V0.3.9 schema");
+   "Offline importer rejects a V0.3.8 build paired with a V0.3.10 schema");
   AmcResult result=NoFireGenerator.Convert(loaded,amcPath,1.25);
   AmcInput amc=AmcInput.Load(result.AmcPath);
   check(result.MoveRCommandCostMs==1&&amc.MoveRCommandCostMs==1&&!result.CommandTimingMeasured,

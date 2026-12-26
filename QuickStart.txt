@@ -1,4 +1,4 @@
-RecoilLabs 0.3.9    |    Windows x64    |    CS2 build 14202
+RecoilLabs 0.3.10    |    Windows x64    |    CS2 build 14202
 
 Extract the entire ZIP to a writable folder. Run Launch.cmd from the top
 folder. To try Converter with an existing file, you can leave CS2 closed.

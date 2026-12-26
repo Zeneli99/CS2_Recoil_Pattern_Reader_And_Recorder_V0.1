@@ -98,6 +98,18 @@ internal static class SmokeChecks {
    }
   }
   Check(visited.Count==15,"All 15 menu buttons exercised across the three pages");
+  ToolTip hints=Field<ToolTip>(form,"hints");
+  MethodInfo move=form.GetType().GetMethod("OnMouseMove",Member);
+  MethodInfo status=form.GetType().GetMethod("Status",Member);
+  status.Invoke(form,new object[]{"Waiting for offline practice",false});
+  move.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.None,0,150,419,0)});
+  Check(hints.GetToolTip(form)=="Waiting for offline practice","Status hint stays available on the footer");
+  move.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.None,0,190,20,0)});
+  Check(String.IsNullOrEmpty(hints.GetToolTip(form)),"Status hint cleared on the title bar");
+  move.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.None,0,175,325,0)});
+  Check(hints.GetToolTip(form)==Field<string>(form,"folderText"),"Folder field shows the complete path");
+  form.GetType().GetMethod("OnMouseLeave",Member).Invoke(form,new object[]{EventArgs.Empty});
+  Check(String.IsNullOrEmpty(hints.GetToolTip(form)),"No stale form hint on mouse leave");
  }
  [STAThread]
  private static int Main(string[] args) {
@@ -107,7 +119,7 @@ internal static class SmokeChecks {
    Assembly program = Assembly.LoadFrom(executable);
    Check(IntPtr.Size == 8, "Windows x64 test process");
    Check(program.GetName().ProcessorArchitecture == ProcessorArchitecture.Amd64, "EXE targets AMD64");
-   Check(program.GetName().Version.ToString() == "0.3.9.0", "Version 0.3.9.0");
+   Check(program.GetName().Version.ToString() == "0.3.10.0", "Version 0.3.10.0");
    Check(program.EntryPoint.IsDefined(typeof(STAThreadAttribute), false), "GUI entry point uses STA");
    Type native = program.GetType("RecoilProbe.Native", true);
    uint rights = (uint)native.GetField("ReadOnlyRights", Static).GetRawConstantValue();
@@ -239,7 +251,7 @@ internal static class SmokeChecks {
     Check(rows[2].Contains(",-1.25,2.5,0,"), "Angle signs and decimals are preserved");
     Dictionary<string, object> metadata = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(json));
     Check(Convert.ToInt32(metadata["observed_build"]) == 14188, "JSON records observed build");
-    Check((string)metadata["tool"] == "RecoilLabs 0.3.9" && Convert.ToInt32(metadata["target_build"]) == 14202 &&
+    Check((string)metadata["tool"] == "RecoilLabs 0.3.10" && Convert.ToInt32(metadata["target_build"]) == 14202 &&
      (string)metadata["source_commit"] == (string)layout.GetField("SourceCommit", Static).GetRawConstantValue(),
      "Recorder identifies the app, schema and target build independently of the observed build");
     Check((bool)metadata["no_game_memory_writes"] && (bool)metadata["no_mouse_injection"], "JSON records read-only behavior");

@@ -8,7 +8,7 @@ $buildOutput = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     [System.IO.Path]::GetFullPath($OutputDirectory)
 } else { [System.IO.Path]::GetFullPath((Join-Path $buildRoot $OutputDirectory)) }
 [void][System.IO.Directory]::CreateDirectory($buildOutput)
-$buildExeName = 'CS2_Recoil_Pattern_Reader_And_Recorder_V0.3.9.exe'
+$buildExeName = 'CS2_Recoil_Pattern_Reader_And_Recorder_V0.3.10.exe'
 $buildExe = Join-Path $buildOutput $buildExeName
 $buildReferences = @('/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll',
     '/r:System.Windows.Forms.dll','/r:System.Management.dll','/r:System.Web.Extensions.dll',
@@ -58,7 +58,7 @@ foreach ($buildItem in $buildScreens) {
     Copy-Item -LiteralPath (Join-Path $buildCoreOutput $buildItem) -Destination $buildOutput -Force
 }
 
-$buildPackage = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.9_FULL'
+$buildPackage = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.10_FULL'
 [void][System.IO.Directory]::CreateDirectory($buildPackage)
 Copy-Item -LiteralPath $buildExe -Destination $buildPackage -Force
 foreach ($buildItem in @('Launch.cmd','QuickStart.txt','a2x-LICENSE.txt','README.md')) {
@@ -102,9 +102,10 @@ foreach ($buildItem in @('build.ps1','Launch.cmd','QuickStart.txt','a2x-LICENSE.
 }
 $buildCommit = if ([string]::IsNullOrWhiteSpace($env:GITHUB_SHA)) { 'local build' } else { $env:GITHUB_SHA }
 $buildInfo = @(
-    'RecoilLabs 0.3.9 | Windows x64 | .NET Framework',
+    'RecoilLabs 0.3.10 | Windows x64 | .NET Framework',
     ('Source revision: ' + $buildCommit),
     ('Built at UTC: ' + [DateTime]::UtcNow.ToString('o')),
+    'Display fix: opaque button repaint and scoped status hints',
     'Target CS2 build: 14202',
     'Layout: spotted-wtf/CS2-OFFSETS bcbbb184af18846dff8b29abe73db60d27d34038',
     'Checks: UI, local test memory, recorded and synthetic fixtures. See VERIFY.txt.',
@@ -115,7 +116,7 @@ $buildHash = (Get-FileHash -LiteralPath $buildExe -Algorithm SHA256).Hash
 ($buildHash + '  ' + $buildExeName) | Set-Content -LiteralPath (Join-Path $buildPackage 'SHA256.txt') -Encoding ASCII
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$buildZip = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.9_FULL.zip'
+$buildZip = Join-Path $buildOutput 'CS2_Recoil_Reader_Recorder_V0.3.10_FULL.zip'
 if (Test-Path -LiteralPath $buildZip) { throw 'ZIP already exists; choose a fresh output directory.' }
 Add-Type -AssemblyName System.IO.Compression
 $buildStream = [System.IO.File]::Open($buildZip, [System.IO.FileMode]::CreateNew)

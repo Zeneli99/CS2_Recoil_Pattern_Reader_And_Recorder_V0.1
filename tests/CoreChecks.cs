@@ -252,7 +252,7 @@ internal static class CoreChecks {
   Check(Diagnostics.LastPath==priorPath,"Automatic polling defers diagnostic file writes until requested");
   Diagnostics.Record(failure);
   string report=File.ReadAllText(Diagnostics.LastPath);
-  Check(report.Contains("RecoilLabs V0.3.9 - CS2 DIAGNOSTICS")&&report.Contains("Saved locally")&&
+  Check(report.Contains("RecoilLabs V0.3.10 - CS2 DIAGNOSTICS")&&report.Contains("Saved locally")&&
    report.Contains("Layout: 14202 / source "+Layout.SourceCommit)&&report.Contains("Engine build: 0 (unavailable)")&&
    report.Contains("Supported build: 14202")&&report.Contains("steam.inf: PatchVersion 1.42.0.2 (build 14202)")&&
    report.Contains("SourceRevision: 1234")&&report.Contains("Local server module: not detected")&&

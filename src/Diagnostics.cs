@@ -30,7 +30,7 @@ namespace RecoilProbe {
     if(key==previousKey && (DateTime.UtcNow-previousTime).TotalSeconds<10 && File.Exists(LastPath)){previous=error;return;}
     previous=error;previousKey=key;previousTime=DateTime.UtcNow;
     StringBuilder report=new StringBuilder();
-    report.AppendLine("RecoilLabs V0.3.9 - CS2 DIAGNOSTICS");
+    report.AppendLine("RecoilLabs V0.3.10 - CS2 DIAGNOSTICS");
     report.AppendLine("UTC: "+DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));
     report.AppendLine("Saved locally. This report is never sent automatically.");
     report.AppendLine("Layout: "+Layout.TargetBuild+" / source "+Layout.SourceCommit);

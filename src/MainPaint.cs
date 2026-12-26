@@ -59,7 +59,7 @@ namespace RecoilProbe {
     PaintLine(g,"Labs",mark,Skin.Red,caption);
     caption.X+=PaintMeasure(g,"Labs",mark)+PaintPx(12);
     caption.Y+=PaintPx(2);
-    PaintLine(g,"v0.3.9",version,Skin.Muted,caption);
+    PaintLine(g,"v0.3.10",version,Skin.Muted,caption);
    }
   }
   private void PaintInstrument(Graphics g,float y,float h) {

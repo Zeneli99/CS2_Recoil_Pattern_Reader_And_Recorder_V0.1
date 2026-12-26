@@ -56,7 +56,7 @@ namespace RecoilProbe {
    SuspendLayout();
    AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;
    MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-   BackColor=Skin.Bg;ForeColor=Skin.White;Text="RecoilLabs 0.3.9";
+   BackColor=Skin.Bg;ForeColor=Skin.White;Text="RecoilLabs 0.3.10";
    DoubleBuffered=true;
    if(!testMode)using(Graphics display=Graphics.FromHwnd(IntPtr.Zero))scale=Math.Max(1f,display.DpiX/96f);
    ClientSize=new Size(Px(580),Px(436));
@@ -116,11 +116,21 @@ namespace RecoilProbe {
   protected override void OnMouseMove(MouseEventArgs e) {
    base.OnMouseMove(e);
    if(dragging&&Capture)Location=new Point(Cursor.Position.X-grab.X,Cursor.Position.Y-grab.Y);
+   string tip="";
+   if(!dragging) {
+    if(Box(0,405,580,31).Contains(e.Location))tip=statusText;
+    else if(page!=2 && Box(22,304,440,38).Contains(e.Location))tip=folderText;
+   }
+   if(hints.GetToolTip(this)!=tip)hints.SetToolTip(this,tip);
+  }
+  protected override void OnMouseLeave(EventArgs e) {
+   if(!IsDisposed&&!Disposing)hints.SetToolTip(this,"");
+   base.OnMouseLeave(e);
   }
   protected override void OnMouseUp(MouseEventArgs e){dragging=false;Capture=false;base.OnMouseUp(e);}
   private void Status(string text,bool error=false) {
    statusText=(text??"").Replace("\r"," ").Replace("\n"," ");statusError=error;
-   hints.SetToolTip(this,String.IsNullOrEmpty(statusText)?folderText:statusText);
+   hints.SetToolTip(this,"");
    Invalidate();
   }
   private void OpenReport() {

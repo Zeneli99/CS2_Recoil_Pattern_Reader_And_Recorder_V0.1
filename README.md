@@ -1,8 +1,14 @@
-# RecoilLabs 0.3.9
+# RecoilLabs 0.3.10
 
 RecoilLabs reads weapon parameters in a local CS2 practice session, records sprays and converts saved files on Windows x64. This release targets **CS2 build 14202** and includes an English interface.
 
 Extract the full ZIP to a writable folder and open `Launch.cmd` beside the executable. The bundled `QuickStart.txt` covers the first run.
+
+## Version 0.3.10
+
+This display update fixes overlapping labels and icons after tab switches or pointer movement. Each button repaints its background, including the corners. The status message and output path appear as hints only over their respective areas. The extraction, recording and conversion calculations are unchanged from 0.3.9.
+
+Close the previous instance before launching the new one. Only one application can register the F8 shortcut at a time.
 
 ## Choose a tool
 

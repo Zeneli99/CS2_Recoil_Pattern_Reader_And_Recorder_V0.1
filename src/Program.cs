@@ -12,8 +12,8 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("RecoilLabs")]
-[assembly: System.Reflection.AssemblyVersion("0.3.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.3.9.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.10.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.10.0")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("CoreChecks")]
 
 namespace RecoilProbe {

@@ -143,9 +143,9 @@ namespace RecoilProbe {
    if(value!=field){field=value;Invalidate();}
   }
   internal SkinButton() {
-   SetStyle(ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint |
-    ControlStyles.OptimizedDoubleBuffer,true);
    FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
+   SetStyle(ControlStyles.UserPaint | ControlStyles.Opaque | ControlStyles.ResizeRedraw |
+    ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer,true);
    UseVisualStyleBackColor=false;UseMnemonic=false;Cursor=Cursors.Hand;
    ForeColor=Skin.White;TabStop=true;Margin=System.Windows.Forms.Padding.Empty;
   }
@@ -199,19 +199,23 @@ namespace RecoilProbe {
    }
   }
 
-  protected override void OnPaintBackground(PaintEventArgs e) {
-   Color bg=kind=="tab" || kind=="chrome" ? Skin.Top : Parent!=null ? Parent.BackColor : Skin.Bg;
-   e.Graphics.Clear(bg.A==255?bg:Skin.Bg);
+  private Color SurfaceColor() {
+   if(kind=="tab" && (Down||Hot))return Down?Skin.Raised:Color.FromArgb(26,28,34);
+   if(kind=="tab" || kind=="chrome")return Skin.Top;
+   return Parent!=null && Parent.BackColor.A==255 ? Parent.BackColor : Skin.Bg;
   }
   protected override void OnPaint(PaintEventArgs e) {
    if(Width<2 || Height<2)return;
    Graphics g=e.Graphics;
    GraphicsState state=g.Save();
    try {
+    // WinForms can reuse a button buffer without calling OnPaintBackground.
+    // Cover the dirty area, including corners, before antialiasing any foreground.
+    g.SetClip(e.ClipRectangle,CombineMode.Intersect);
+    using(SolidBrush surface=new SolidBrush(SurfaceColor()))g.FillRectangle(surface,ClientRectangle);
     g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.Half;
     switch(kind) {
      case "tab":
-      if(Down||Hot)g.Clear(Down?Skin.Raised:Color.FromArgb(26,28,34));
       if(chosen)using(SolidBrush accent=new SolidBrush(Tone(Skin.Red)))
        g.FillRectangle(accent,Px(8),Height-Px(2.5f),Math.Max(1,Width-2*Px(8)),Px(2.5f));
       Center(g,chosen||Hot?Skin.White:Skin.Muted,chosen?Skin.Red:Hot?Skin.White:Skin.Muted);
