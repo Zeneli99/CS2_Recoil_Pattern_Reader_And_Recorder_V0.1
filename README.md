@@ -11,7 +11,7 @@ Extract the full ZIP to a writable folder and open `Launch.cmd` beside the execu
 | Extractor | Equip a supported full-auto weapon, reload fully and press F8 without firing. | A weapon snapshot and an export in the selected format. |
 | Recorder | Press F8 to arm, wait with the left button up, then fire one stationary spray and release. | A paired CSV and JSON in `Recordings`, with optional export. |
 | Converter | Open a snapshot, AMC file or recording. Check the original sensitivity and choose a target when available. | A new file using the selected format. CS2 can stay closed. |
-| Report | Open the latest error after a failed read. | A local `CS2_Diagnostics.txt` to review after a game update. |
+| Report | Open the latest error after a failed read, even before pressing F8. | A local `CS2_Diagnostics.txt` to review after a game update. |
 
 ## Session checks
 
@@ -21,7 +21,7 @@ A build value of **0** means the reader could not establish the running version.
 
 ## Files and limitations
 
-- **AMC** and **XML Razer** use separate `AMC` and `XML` folders. Each successful export has a `.report.json`. Extract also saves a `.recoil.json` snapshot for reuse in Converter. Matching snapshots from the previous release still open offline. The M4A1-S filename distinguishes `SILENCER_ON` from `SILENCER_OFF`.
+- **AMC** and **XML Razer** use separate `AMC` and `XML` folders. Each successful export has a `.report.json`. Extract also saves a `.recoil.json` snapshot for reuse in Converter. Matching snapshots from the previous release still open offline. The M4A1-S filename distinguishes `SILENCER_ON` from `SILENCER_OFF`. Test AMC also recognizes the previous Italian suffixes and checks the silencer state.
 - Direct AMC to Razer Synapse 4 XML conversion preserves movement and locks sensitivity. The XML timeline adds 1 ms per MoveR to the raw delays. For recordings, keep the matching CSV and JSON together or place one pair in a ZIP.
 - Extract estimates recoil from weapon parameters. Recorder captures client-side state during a spray. Neither measures the server's bullet paths. Timing, random spread and the experimental model can affect results. RecoilLabs does not execute the exported files.
 

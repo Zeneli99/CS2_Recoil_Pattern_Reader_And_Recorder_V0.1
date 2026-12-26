@@ -33,6 +33,7 @@ namespace RecoilProbe {
   private string weaponText="Waiting",sensText="Auto",buildText="—",folderText="",fileText="",statusText="";
   private string detectError="",converterInfo="",customTarget="";
   private bool connected,statusError,hotkey,detecting,closing,dragging;
+  private bool preferOriginal=true;
   private Point grab;
   private int epoch;
   internal bool busy;
@@ -76,7 +77,7 @@ namespace RecoilProbe {
    hints.SetToolTip(target,"Use a dot and three decimal places, e.g. 1.250");
    target.TextChanged+=delegate{if(!target.ReadOnly)customTarget=target.Text;};
    original=ButtonAt("UseOriginal","Use original sensitivity","toggle","",20,238,266,25,delegate{
-    original.Chosen=!original.Chosen;Sync();
+    preferOriginal=!preferOriginal;Sync();
     if(!target.ReadOnly){target.Focus();target.SelectAll();}
    });original.Chosen=true;
    amcChoice=ButtonAt("AMC","AMC","format","file",22,227,263,44,delegate{SelectedFormat=MacroFormat.Amc;});
@@ -103,7 +104,9 @@ namespace RecoilProbe {
     e.Cancel=true;closing=true;
     if(capture!=null)StopRecording();else Status("Finishing the current operation…");
    };
-   if(testMode){connected=true;weaponText="AK-47";sensText="1.250";buildText=RecoilProbe.Layout.TargetBuild.ToString();}
+   if(testMode){
+    folders[0]=@"C:\RecoilLabs\Extractions";folders[1]=@"C:\RecoilLabs\Recordings";
+    connected=true;weaponText="AK-47";sensText="1.250";buildText=RecoilProbe.Layout.TargetBuild.ToString();}
    Navigate(0);ResumeLayout(false);
   }
   protected override void OnMouseDown(MouseEventArgs e) {
@@ -121,7 +124,12 @@ namespace RecoilProbe {
    Invalidate();
   }
   private void OpenReport() {
-   try{Diagnostics.Open();}catch(Exception ex){Status(ex.Message,true);}
+   try {
+    if(detectionFailure!=null && !statusError &&
+     (detectionFailure.Data.Contains("StartupContext")||Diagnostics.LastPath==null))
+     Diagnostics.Record(detectionFailure);
+    Diagnostics.Open();
+   } catch(Exception ex){Status(ex.Message,true);}
   }
   private void ChooseFolder() {
    using(FolderBrowserDialog dlg=new FolderBrowserDialog()) {
@@ -130,7 +138,7 @@ namespace RecoilProbe {
    }
   }
   private void OpenFolder() {
-   try {Directory.CreateDirectory(folderText);Process.Start("explorer.exe","\""+folderText+"\"");}
+   try {Directory.CreateDirectory(folderText);Process.Start(new ProcessStartInfo(folderText){UseShellExecute=true,Verb="open"});}
    catch(Exception ex){Status(ex.Message,true);}
   }
   internal MacroFormat SelectedFormat {
@@ -163,6 +171,7 @@ namespace RecoilProbe {
    folderText=convert?"":rec?folders[1]:Path.GetDirectoryName(MacroExport.OutputPath(SelectedFormat,Path.Combine(folders[0],"selection.amc")));
    load.Visible=sourceSens.Visible=target.Visible=original.Visible=convert;
    load.Enabled=!busy;
+   original.Chosen=DirectXml||preferOriginal;
    original.Enabled=!busy&&!DirectXml;
    target.ReadOnly=busy||!convert||DirectXml||original.Chosen||!Loaded;
    target.ForeColor=target.ReadOnly?Skin.Muted:Skin.White;

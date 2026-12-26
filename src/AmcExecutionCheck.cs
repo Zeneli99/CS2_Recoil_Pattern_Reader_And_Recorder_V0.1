@@ -35,7 +35,7 @@ namespace RecoilProbe {
   }
   internal static void ValidateIdentity(AmcInput amc,GameIdentity identity) {
    if(amc==null||identity==null)throw new InvalidOperationException("Missing AMC file or weapon details.");
-   if(amc.WeaponName!=identity.WeaponName)
+   if(!WeaponVariant.MatchesAmc(amc.WeaponName,identity))
     throw new InvalidOperationException("Equip this weapon for the test: "+amc.WeaponName+".");
    if(Math.Abs(amc.Sensitivity-identity.Sensitivity)>Math.Max(0.000005,amc.Sensitivity*0.000005))
     throw new InvalidOperationException("Set the game sensitivity to match the AMC file: "+

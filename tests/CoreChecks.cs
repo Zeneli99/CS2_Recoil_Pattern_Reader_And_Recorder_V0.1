@@ -86,6 +86,13 @@ internal static class CoreChecks {
      "Converter selector switches the action directly to XML export");
     Check(form.original.Enabled==!direct&&form.target.ReadOnly==direct,
      "Only XML from an existing AMC disables sensitivity conversion and preserves the master");
+    if(direct) {
+     Check(form.original.Chosen&&form.target.Text=="1.250","Direct XML shows the actual locked source value");
+     form.amcChoice.PerformClick();
+     Check(!form.original.Chosen&&form.target.Text=="2.500"&&!form.target.ReadOnly,
+      "Switching back to AMC restores the custom target without changing the original");
+     form.xmlChoice.PerformClick();
+    }
    }
    form.Refresh();Application.DoEvents();
    Check(form.ClientSize==new Size(580,436),"Converter uses the compact main window");
@@ -240,7 +247,10 @@ internal static class CoreChecks {
   Check(failure!=null&&failure.Message.Contains("Engine build unavailable (0)")&&failure.Message.Contains("Report"),
    "Zero engine build stops startup and directs the user to Report");
   Diagnostics.ReportDirectory=output;
-  Diagnostics.Record(failure,session.StartupContext(),null);
+  string priorPath=Diagnostics.LastPath;
+  Diagnostics.Startup(failure,session.StartupContext(),null,false);
+  Check(Diagnostics.LastPath==priorPath,"Automatic polling defers diagnostic file writes until requested");
+  Diagnostics.Record(failure);
   string report=File.ReadAllText(Diagnostics.LastPath);
   Check(report.Contains("RecoilLabs V0.3.9 - CS2 DIAGNOSTICS")&&report.Contains("Saved locally")&&
    report.Contains("Layout: 14202 / source "+Layout.SourceCommit)&&report.Contains("Engine build: 0 (unavailable)")&&
@@ -458,6 +468,16 @@ internal static class CoreChecks {
   equipped.WeaponName="AK47";equipped.Scoped=true;
   Reject(delegate{AmcExecutionCheck.ValidateIdentity(macro,equipped);},
    "Scoped execution cannot be compared against an unscoped AMC");
+  foreach(string variant in new[]{"SILENCER_ON","SILENCER_OFF","CON_SILENZIATORE","SENZA_SILENZIATORE"}) {
+   bool on=variant=="SILENCER_ON"||variant=="CON_SILENZIATORE";
+   AmcInput tagged=new AmcInput {WeaponName="M4A1_S_"+variant,Sensitivity=1.25};
+   GameIdentity m4=new GameIdentity {WeaponName="M4A1_S",ItemDefinitionIndex=60,SilencerOn=on,Sensitivity=1.25F};
+   AmcExecutionCheck.ValidateIdentity(tagged,m4);
+   m4.SilencerOn=!on;
+   Reject(delegate{AmcExecutionCheck.ValidateIdentity(tagged,m4);},"Reject the other M4A1-S variant for "+variant);
+   m4.SilencerOn=null;
+   Reject(delegate{AmcExecutionCheck.ValidateIdentity(tagged,m4);},"Require the silencer state for "+variant);
+  }
   Environment.SetEnvironmentVariable("CS2_PROBE_TEST_MODE","1");
   using(MainForm form=new MainForm()) {
    form.Show();form.Navigate(1);Application.DoEvents();

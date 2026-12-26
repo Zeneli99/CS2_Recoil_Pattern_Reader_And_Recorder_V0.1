@@ -7,6 +7,7 @@ using System.Windows.Forms;
 
 namespace RecoilProbe {
  internal sealed partial class MainForm : Form {
+  private Exception detectionFailure;
   private Recorder capture;
   private AmcInput executionAmc;
   internal AmcInput amc;
@@ -36,21 +37,22 @@ namespace RecoilProbe {
    detecting=true;
    int request=epoch;
    ThreadPool.QueueUserWorkItem(delegate(object state) {
-    GameIdentity info=null;string error="";
+    GameIdentity info=null;Exception failure=null;
     try {using(Game game=new Game(false,false)){info=game.ReadIdentity();}}
-    catch(Exception ex){error=ex.Message;}
+    catch(Exception ex){failure=ex;}
     Ui.Post(this,delegate{
      detecting=false;
      if(request!=epoch||busy||closing||page==2)return;
      SetIdentity(info);
      bool update=String.IsNullOrEmpty(statusText)||statusText==detectError;
-     detectError=info==null?error:info.Scoped?"Leave zoom before starting.":"";
-     if(update)UpdateHint();
+     detectionFailure=failure;
+     detectError=failure!=null?failure.Message:info!=null&&info.Scoped?"Leave zoom before starting.":"";
+     if(update&&statusText!=detectError)UpdateHint();
     });
    });
   }
   private void BeginOperation(string message) {
-   epoch++;busy=true;Sync();Status(message);
+   epoch++;busy=true;detectionFailure=null;Sync();Status(message);
   }
   private void Finish(string message,bool error=false) {
    busy=false;Sync();Status(message,error);
@@ -140,7 +142,7 @@ namespace RecoilProbe {
   internal void LoadRecording(string path) {
    if(busy)return;
    data=null;amc=null;snapshot=null;converterInfo="";fileText=Path.GetFileName(path);
-   original.Chosen=true;sourceSens.Text=customTarget="";
+   preferOriginal=original.Chosen=true;sourceSens.Text=customTarget="";
    BeginOperation("Checking file…");
    ThreadPool.QueueUserWorkItem(delegate(object state){
     RecordingData recording=null;AmcInput macro=null;WeaponSnapshot input=null;int shots=0;string error=null;

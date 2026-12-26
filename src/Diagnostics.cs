@@ -55,7 +55,14 @@ namespace RecoilProbe {
     }
    }
   }
-  internal static void Record(Exception error) {Record(error,null,null);}
+  // Keep polling side-effect free. Report can materialize the last failure even before F8.
+  internal static void Startup(Exception error,string context,string trace,bool save) {
+   error.Data["StartupContext"]=context;error.Data["PointerTrace"]=trace;
+   if(save)Record(error,context,trace);
+  }
+  internal static void Record(Exception error) {
+   if(error!=null)Record(error,error.Data["StartupContext"] as string,error.Data["PointerTrace"] as string);
+  }
   private static bool Save(string folder,string text) {
    try {
     Directory.CreateDirectory(folder);
@@ -65,6 +72,7 @@ namespace RecoilProbe {
   }
   internal static void Open() {
    string path;lock(gate){path=LastPath;}
+   if(path==null)path=Path.Combine(ReportDirectory,"CS2_Diagnostics.txt");
    if(path==null||!File.Exists(path))
     throw new InvalidOperationException("No diagnostic report yet. Press F8 to reproduce the issue.");
    Process.Start(path);

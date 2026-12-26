@@ -177,7 +177,7 @@ namespace RecoilProbe {
      VerifySession();
     }
    } catch(Exception ex) {
-    if(reportFailure)Diagnostics.Record(ex,StartupContext(),Memory==null?null:Memory.PointerTrace);
+    Diagnostics.Startup(ex,StartupContext(),Memory==null?null:Memory.PointerTrace,reportFailure);
     Dispose();throw;
    }
   }

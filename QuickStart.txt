@@ -26,7 +26,7 @@ Recorder saves the CSV and JSON together in Recordings. Keep both files.
 
 After a CS2 update
 
-If a read fails, open Report and check CS2_Diagnostics.txt. A build
+If detection fails, open Report for CS2_Diagnostics.txt. A build
 value of 0 means the version could not be confirmed. The report stays
 on your PC. Review it before sharing.
 

@@ -12,6 +12,13 @@ namespace RecoilProbe {
    }
    return data.Weapon;
   }
+  internal static bool MatchesAmc(string name,GameIdentity identity) {
+   if(name==identity.WeaponName)return true;
+   if(identity.ItemDefinitionIndex!=60||identity.WeaponName!="M4A1_S"||!identity.SilencerOn.HasValue)return false;
+   return identity.SilencerOn.Value?
+    (name=="M4A1_S_SILENCER_ON" || name=="M4A1_S_CON_SILENZIATORE"):
+    (name=="M4A1_S_SILENCER_OFF" || name=="M4A1_S_SENZA_SILENZIATORE");
+  }
   internal static string ExportName(WeaponSnapshot data) {
    if(data.Native!=null&&data.Native.ItemDefinitionIndex==60) {
     if(data.Native.Mode==0)return "M4A1_S_SILENCER_OFF";
