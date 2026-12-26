@@ -37,6 +37,68 @@ internal static class SmokeChecks {
   }
   return false;
  }
+ // Normal DrawToBitmap previews can issue an extra background pass. Exercise the
+ // foreground path alone with pixels left by another control in the same buffer.
+ private static Bitmap Surface(Button b,Color color) {
+  Bitmap buffer=new Bitmap(b.Width,b.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+  using(Graphics g=Graphics.FromImage(buffer))g.Clear(color);
+  return buffer;
+ }
+ private static void DrawForeground(Button b,Bitmap buffer,Rectangle clip) {
+  using(Graphics g=Graphics.FromImage(buffer)) {
+   g.SetClip(clip);
+   using(PaintEventArgs e=new PaintEventArgs(g,clip))
+    b.GetType().GetMethod("OnPaint",Member).Invoke(b,new object[]{e});
+  }
+ }
+ private static void ComparePaint(Button b,Bitmap actual,Bitmap expected,Rectangle area,string label) {
+  for(int y=area.Top;y<area.Bottom;y++)for(int x=area.Left;x<area.Right;x++)
+   if(expected.GetPixel(x,y)!=actual.GetPixel(x,y))
+    throw new Exception("FAIL: "+label+" / "+b.Name+" changed pixel "+x+","+y+
+     " from "+expected.GetPixel(x,y)+" to "+actual.GetPixel(x,y));
+  Check(true,label+" / "+b.Name);
+ }
+ private static void RepaintChecks(Form form) {
+  Button first=(Button)form.Controls["Extractor"],second=(Button)form.Controls["Recorder"];
+  Color strip=Color.FromArgb(20,22,26),marker=Color.Fuchsia;
+  using(Bitmap shared=Surface(first,strip))
+  using(Bitmap clean=Surface(second,strip)) {
+   DrawForeground(first,shared,first.ClientRectangle);
+   DrawForeground(second,shared,second.ClientRectangle);
+   DrawForeground(second,clean,second.ClientRectangle);
+   ComparePaint(second,shared,clean,second.ClientRectangle,"Reused tab buffer has no earlier label, icon or underline");
+   second.GetType().GetMethod("OnMouseEnter",Member).Invoke(second,new object[]{EventArgs.Empty});
+   DrawForeground(second,shared,second.ClientRectangle);
+   second.GetType().GetMethod("OnMouseLeave",Member).Invoke(second,new object[]{EventArgs.Empty});
+   DrawForeground(second,shared,second.ClientRectangle);
+   ComparePaint(second,shared,clean,second.ClientRectangle,"Leaving a tab restores its entire idle surface");
+   Rectangle clip=new Rectangle(0,0,second.Width/2,second.Height);
+   using(Bitmap partial=Surface(second,marker)) {
+    DrawForeground(second,partial,clip);
+    ComparePaint(second,partial,clean,clip,"Partial repaint restores the invalid region");
+    Check(partial.GetPixel(clip.Right,2).ToArgb()==marker.ToArgb(),"Partial repaint respects the clip boundary");
+   }
+  }
+  HashSet<string> visited=new HashSet<string>();
+  MethodInfo navigate=form.GetType().GetMethod("Navigate",Member);
+  foreach(int page in new[]{0,1,2,0}) {
+   navigate.Invoke(form,new object[]{page});
+   form.Refresh();Application.DoEvents();
+   foreach(Control c in form.Controls) {
+    Button b=c as Button;
+    if(b==null||!b.Visible||!visited.Add(b.Name))continue;
+    string kind=Property<string>(b,"Kind");
+    Color background=kind=="tab"||kind=="chrome"?strip:form.BackColor;
+    using(Bitmap clean=Surface(b,background))
+    using(Bitmap dirty=Surface(b,marker)) {
+     DrawForeground(b,clean,b.ClientRectangle);
+     DrawForeground(b,dirty,b.ClientRectangle);
+     ComparePaint(b,dirty,clean,b.ClientRectangle,"Full repaint clears stale pixels including rounded corners");
+    }
+   }
+  }
+  Check(visited.Count==15,"All 15 menu buttons exercised across the three pages");
+ }
  [STAThread]
  private static int Main(string[] args) {
   try {
@@ -117,6 +179,7 @@ internal static class SmokeChecks {
      bitmap.Save(Path.GetFullPath(args[1]), System.Drawing.Imaging.ImageFormat.Png);
     }
     Check(File.Exists(Path.GetFullPath(args[1])), "UI preview generated");
+    RepaintChecks(form);
    }
 
    Type sampleType = program.GetType("RecoilProbe.Sample", true);

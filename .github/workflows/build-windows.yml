@@ -2,7 +2,7 @@ name: Build Windows x64
 
 on:
   push:
-    branches: [main, release-0.3.9]
+    branches: [main, release-0.3.10]
     paths-ignore:
       - 'Downloads/**'
   workflow_dispatch:
